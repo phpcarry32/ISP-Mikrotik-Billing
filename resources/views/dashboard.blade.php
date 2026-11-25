@@ -445,15 +445,29 @@
     </div>
     @push('scripts')
         <script>
-            document.addEventListener('livewire:navigated', function () {
+            if (window.dashboardCleanup) {
+                document.removeEventListener('livewire:navigating', window.dashboardCleanup);
+                window.dashboardCleanup();
+            }
+            window.dashboardCleanup = () => {
+                window.themeObserver?.disconnect();
+                window.themeObserver = null;
+                clearInterval(window.uptimeInterval);
+                window.uptimeInterval = null;
+                for (const key of ['chart1', 'chart2', 'chart2b', 'chart3']) {
+                    window[key]?.destroy();
+                    window[key] = null;
+                }
+            };
+            document.addEventListener('livewire:navigating', window.dashboardCleanup);
+            if (window.dashboardChartsListener) {
+                document.removeEventListener('livewire:navigated', window.dashboardChartsListener);
+            }
+            window.dashboardChartsListener = function () {
                 requestAnimationFrame(() => {
+                    window.dashboardCleanup();
+                    if (!document.querySelector('#income_revenue')) return;
                     const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
-
-                    // for destroying existing charts
-                    if (window.chart1) chart1.destroy();
-                    if (window.chart2) chart2.destroy();
-                    if (window.chart2b) chart2b.destroy();
-                    if (window.chart3) chart3.destroy();
 
                     // ✅ 1st chart: customers
                     const customersEl = document.querySelector("#customers");
@@ -793,7 +807,8 @@
                         });
                     }, 1000);
                 });
-            });
+            };
+            document.addEventListener('livewire:navigated', window.dashboardChartsListener);
         </script>
     @endpush
 

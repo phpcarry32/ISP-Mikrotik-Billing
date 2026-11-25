@@ -228,9 +228,9 @@
         doc.write("<!DOCTYPE html><html><head><title>Invoice</title>");
         doc.write(cssLinks);
         doc.write("<style>body { background-color: white !important; margin: 0; padding: 0px; } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }</style>");
-        doc.write("</head><body>");
+        doc.write("</" + "head><body>");
         doc.write(printElement.outerHTML);
-        doc.write("</body></html>");
+        doc.write("</" + "body></html>");
         doc.close();
 
         iframe.contentWindow.onload = () => {

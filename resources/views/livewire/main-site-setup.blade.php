@@ -765,21 +765,21 @@
                                         <label
                                             class="form-label fw-bold text-center border-bottom pb-2">{{ __('Main Site Logo') }}</label>
                                         <div wire:key="site_logo-wrapper">
-                                            {{ $this->form->getComponent('site_logo') }}
+                                            {!! $this->form->getComponent('site_logo')->toSchemaHtml() !!}
                                         </div>
                                     </div>
                                     <div class="col-md-4 card p-3 shadow-none border bg-light bg-opacity-25 rounded-3">
                                         <label
                                             class="form-label fw-bold text-center border-bottom pb-2">{{ __('Square App Icon') }}</label>
                                         <div wire:key="site_icon-wrapper">
-                                            {{ $this->form->getComponent('site_icon') }}
+                                            {!! $this->form->getComponent('site_icon')->toSchemaHtml() !!}
                                         </div>
                                     </div>
                                     <div class="col-md-4 card p-3 shadow-none border bg-light bg-opacity-25 rounded-3">
                                         <label
                                             class="form-label fw-bold text-center border-bottom pb-2">{{ __('Browser Favicon') }}</label>
                                         <div wire:key="site_favicon-wrapper">
-                                            {{ $this->form->getComponent('site_favicon') }}
+                                            {!! $this->form->getComponent('site_favicon')->toSchemaHtml() !!}
                                         </div>
                                     </div>
                                 </div>
@@ -1179,14 +1179,14 @@
                                         <label
                                             class="form-label fw-bold text-center border-bottom pb-2">{{ __('Invoice PDF Logo') }}</label>
                                         <div wire:key="site_invoice_logo-wrapper">
-                                            {{ $this->form->getComponent('site_invoice_logo') }}
+                                            {!! $this->form->getComponent('site_invoice_logo')->toSchemaHtml() !!}
                                         </div>
                                     </div>
                                     <div class="col-md-4 card p-3 shadow-none border bg-light bg-opacity-25 rounded-3">
                                         <label
                                             class="form-label fw-bold text-center border-bottom pb-2">{{ __('Authorized Signature') }}</label>
                                         <div wire:key="site_invoice_signature-wrapper">
-                                            {{ $this->form->getComponent('site_invoice_signature') }}
+                                            {!! $this->form->getComponent('site_invoice_signature')->toSchemaHtml() !!}
                                         </div>
                                     </div>
                                     <div class="col-md-4">
@@ -1215,7 +1215,7 @@
                                             class="form-label fw-bold text-primary-emphasis mb-2">{{ __('Terms & Conditions (Rich Editor)') }}</label>
                                         <div class="border rounded-3 p-2 bg-white">
                                             <div wire:key="site_invoice_terms-wrapper">
-                                                {{ $this->form->getComponent('site_invoice_terms') }}
+                                                {!! $this->form->getComponent('site_invoice_terms')->toSchemaHtml() !!}
                                             </div>
                                         </div>
                                     </div>
@@ -1586,7 +1586,7 @@
                                             class="form-label fw-bold text-primary-emphasis mb-2">{{ __('Capture logs for selected routers:') }}</label>
                                         <div class="p-2 border rounded-3 bg-white">
                                             <div wire:key="log_server_routers-wrapper">
-                                                {{ $this->form->getComponent('log_server_routers') }}
+                                                {!! $this->form->getComponent('log_server_routers')->toSchemaHtml() !!}
                                             </div>
                                         </div>
                                     </div>

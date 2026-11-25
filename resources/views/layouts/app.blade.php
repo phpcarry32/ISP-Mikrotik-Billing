@@ -52,6 +52,11 @@
             document.querySelector('html').setAttribute('dir', 'ltr');
         }
 
+        // Show the new sidebar on first use; retain subsequent user toggles.
+        if (!localStorage.getItem('ispAdminLteSidebar')) {
+            localStorage.setItem('isNavbarVerticalCollapsed', 'false');
+            localStorage.setItem('ispAdminLteSidebar', '1');
+        }
         // for sidebar collapse and expand
         if (JSON.parse(localStorage.getItem("isNavbarVerticalCollapsed"))) {
             document.documentElement.classList.add("navbar-vertical-collapsed");
@@ -178,6 +183,7 @@
     @filamentScripts
     <script data-navigate-once>
         function handleNavbarHover() {
+            if (document.querySelector('.isp-sidebar')) return;
             const navbarCollapse = document.getElementById('navbarVerticalCollapse');
             const localStorageCollapsed = localStorage.getItem('isNavbarVerticalCollapsed');
 

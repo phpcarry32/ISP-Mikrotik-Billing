@@ -46,7 +46,7 @@ const teamSwiper = new Swiper('.mySwiper', {
 });
 
 // ── Telephone Input ──────────────────────────────────────────────────────────
-import intlTelInput from 'intl-tel-input';
+import intlTelInput from 'intl-tel-input/intlTelInputWithUtils';
 window.intlTelInput = intlTelInput;
 
 const registerAlpineIntlTelInput = () => {
@@ -55,12 +55,10 @@ const registerAlpineIntlTelInput = () => {
             const input = this.$el;
             const siteCountry = (window.sitePhoneCountry || 'bd').toLowerCase();
             const iti = window.intlTelInput(input, {
-                allowDropdown: false,
                 initialCountry: siteCountry,
                 onlyCountries: [siteCountry],
                 separateDialCode: true,
                 strictMode: true,
-                loadUtils: () => import("intl-tel-input/dist/js/utils.js")
             });
 
             // Dynamically discover wire:model attribute from element if not passed as parameter
@@ -197,14 +195,13 @@ const registerAlpineIntlTelInput = () => {
                     let isValid = iti.isValidNumber();
 
                     // Additionally reject fixed-line-only numbers (too short for mobile format)
-                    // getNumberType() returns MOBILE(1), FIXED_LINE_OR_MOBILE(0), FIXED_LINE(2), etc.
-                    if (isValid && window.intlTelInputUtils) {
+                    // intl-tel-input v29 returns named number types.
+                    if (isValid && window.intlTelInput.utils) {
                         const type    = iti.getNumberType();
-                        const utils   = window.intlTelInputUtils;
                         const okTypes = [
-                            utils.numberType.MOBILE,
-                            utils.numberType.FIXED_LINE_OR_MOBILE,
-                            -1  // UNKNOWN — don't block if type is indeterminate
+                            'MOBILE',
+                            'FIXED_LINE_OR_MOBILE',
+                            'UNKNOWN', null // Preserve indeterminate number types.
                         ];
                         if (!okTypes.includes(type)) {
                             isValid = false;
@@ -217,16 +214,15 @@ const registerAlpineIntlTelInput = () => {
                         errorMsg.style.display = 'none';
                     } else {
                         const errorCode = iti.getValidationError();
-                        const errorMap = [
-                            "Invalid number",
-                            "Invalid country code",
-                            "Too short",
-                            "Too long",
-                            "Invalid number"
-                        ];
+                        const errorMap = {
+                            INVALID_COUNTRY_CODE: 'Invalid country code',
+                            TOO_SHORT: 'Too short',
+                            TOO_LONG: 'Too long',
+                            INVALID_LENGTH: 'Invalid number',
+                        };
                         // If number type is wrong (e.g. fixed-line only), show appropriate message
-                        const type        = window.intlTelInputUtils ? iti.getNumberType() : -1;
-                        const isWrongType = type === 2; // FIXED_LINE
+                        const type        = window.intlTelInput.utils ? iti.getNumberType() : null;
+                        const isWrongType = type === 'FIXED_LINE';
                         errorMsg.innerText = isWrongType
                             ? "Please enter a mobile number"
                             : (errorMap[errorCode] || "Invalid phone number");

@@ -1,10 +1,10 @@
 @if (auth()->user()->roles()->exists() || auth()->user()->permissions()->exists())
     @if (auth()->user()->hasRole('Reseller'))
-        <ul class="navbar-nav flex-column mb-3" id="navbarVerticalNav">
+        <ul class="nav sidebar-menu flex-column mb-3" id="navbarVerticalNav">
 
             {{-- ── Dashboard (always visible) ── --}}
             <li class="nav-item">
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Reseller Panel') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -13,7 +13,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('reseller.dashboard') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-speedometer2 me-2"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-speedometer2 me-2"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Dashboard') }}</span>
                     </div>
                 </a>
@@ -23,7 +23,7 @@
             {{-- ── Customers ── --}}
             @canany(['view-customer', 'create-customer', 'edit-customer', 'delete-customer'])
                 <li class="nav-item">
-                    <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                    <div class="nav-header navbar-vertical-label-wrapper">
                         <div class="col-auto navbar-vertical-label">{{ __('Customers') }}</div>
                         <div class="col ps-0">
                             <hr class="mb-0 navbar-vertical-divider" />
@@ -32,7 +32,7 @@
                     <a wire:navigate.hover wire:current.exact="active" class="nav-link"
                         href="{{ route('reseller.customers.index') }}" role="button">
                         <div class="d-flex align-items-center">
-                            <span class="nav-link-icon"><i class="bi bi-people-fill"></i></span>
+                            <span class="nav-link-icon nav-icon"><i class="bi bi-people-fill"></i></span>
                             <span class="nav-link-text ps-1">{{ __('Customer List') }}</span>
                         </div>
                     </a>
@@ -40,7 +40,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('reseller.customers.create') }}" role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-person-fill-add"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-person-fill-add"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('New Customer') }}</span>
                             </div>
                         </a>
@@ -53,7 +53,7 @@
             @canany(['payment-collection', 'payment-collection-edit', 'payment-collection-invoice', 'payment-history',
                 'payment-collection-report', 'collection-list', 'without-collection-list', 'amount-collection'])
                 <li class="nav-item">
-                    <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                    <div class="nav-header navbar-vertical-label-wrapper">
                         <div class="col-auto navbar-vertical-label">{{ __('Billing') }}</div>
                         <div class="col ps-0">
                             <hr class="mb-0 navbar-vertical-divider" />
@@ -63,7 +63,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('payment-collection') }}"
                             role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-cash-coin"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-cash-coin"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('Payment Collection') }}</span>
                             </div>
                         </a>
@@ -72,7 +72,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('collection-edit') }}"
                             role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-pencil-square"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-pencil-square"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('Collection Edit') }}</span>
                             </div>
                         </a>
@@ -81,7 +81,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('payment-invoice') }}"
                             role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-receipt"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-receipt"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('Payment Invoice') }}</span>
                             </div>
                         </a>
@@ -91,7 +91,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('collection-report.index') }}" role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-bar-chart-line"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-bar-chart-line"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('Collection Report') }}</span>
                             </div>
                         </a>
@@ -102,7 +102,7 @@
 
             {{-- ── Wallet & Vouchers (always visible to all resellers) ── --}}
             <li class="nav-item">
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('My Account') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -111,14 +111,14 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('reseller.wallet.index') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-wallet2"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-wallet2"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Wallet & Earnings') }}</span>
                     </div>
                 </a>
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('reseller.vouchers.index') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-ticket-perforated-fill"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-ticket-perforated-fill"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Vouchers') }}</span>
                     </div>
                 </a>
@@ -128,7 +128,7 @@
             {{-- ── Setup & Access ── --}}
             @canany(['package-setup'])
                 <li class="nav-item">
-                    <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                    <div class="nav-header navbar-vertical-label-wrapper">
                         <div class="col-auto navbar-vertical-label">{{ __('Setup') }}</div>
                         <div class="col ps-0">
                             <hr class="mb-0 navbar-vertical-divider" />
@@ -138,7 +138,7 @@
                         <a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('reseller.packages.index') }}" role="button">
                             <div class="d-flex align-items-center">
-                                <span class="nav-link-icon"><i class="bi bi-box2"></i></span>
+                                <span class="nav-link-icon nav-icon"><i class="bi bi-box2"></i></span>
                                 <span class="nav-link-text ps-1">{{ __('Packages') }}</span>
                             </div>
                         </a>
@@ -153,7 +153,7 @@
             @if(!empty($resellerCustomSections))
                 @foreach($resellerCustomSections as $sectionTitle => $items)
                     <li class="nav-item">
-                        <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                        <div class="nav-header navbar-vertical-label-wrapper">
                             <div class="col-auto navbar-vertical-label">{{ $sectionTitle }}</div>
                             <div class="col ps-0">
                                 <hr class="mb-0 navbar-vertical-divider" />
@@ -173,14 +173,14 @@
                                 <a class="nav-link dropdown-indicator collapsed" href="#{{ $dropdownId }}" role="button"
                                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="{{ $dropdownId }}">
                                     <div class="d-flex align-items-center">
-                                        <span class="nav-link-icon"><i class="{{ $itemIcon }}"></i></span>
+                                        <span class="nav-link-icon nav-icon"><i class="{{ $itemIcon }}"></i></span>
                                         <span class="nav-link-text ps-1">{{ __($itemTitle) }}</span>
                                         @if($pBadge)
                                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>
                                         @endif
                                     </div>
                                 </a>
-                                <ul class="nav collapse" id="{{ $dropdownId }}">
+                                <ul class="nav nav-treeview collapse" id="{{ $dropdownId }}">
                                     @foreach($pItem['children'] as $child)
                                         @php
                                             $cUrl = \App\Support\PluginNav::resolveUrl($child);
@@ -205,7 +205,7 @@
                             @else
                                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ $targetUrl }}" role="button">
                                     <div class="d-flex align-items-center">
-                                        <span class="nav-link-icon"><i class="{{ $itemIcon }}"></i></span>
+                                        <span class="nav-link-icon nav-icon"><i class="{{ $itemIcon }}"></i></span>
                                         <span class="nav-link-text ps-1">{{ __($itemTitle) }}</span>
                                         @if($pBadge)
                                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>
@@ -220,10 +220,10 @@
 
         </ul>
     @else
-        <ul class="navbar-nav flex-column mb-3" id="navbarVerticalNav">
+        <ul class="nav sidebar-menu flex-column mb-3" id="navbarVerticalNav">
             <li class="nav-item">
                 <!-- label-->
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Dashboard') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -233,7 +233,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('dashboard') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-speedometer2 me-2"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Dashboard') }}</span>
@@ -243,7 +243,7 @@
             </li>
             <li class="nav-item">
                 <!-- label-->
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Mikrotik') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -253,7 +253,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('mikrotik-sync') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-router-fill"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Mikrotik Sync') }}</span>
@@ -264,13 +264,13 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#mikrotikSetup" role="button"
                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="mikrotikSetup">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-tools"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Mikrotik Setup') }}</span>
                     </div>
                 </a>
-                <ul class="nav collapse" id="mikrotikSetup" style="">
+                <ul class="nav nav-treeview collapse" id="mikrotikSetup" style="">
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('mikrotik-ip-setup') }}">
                             <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('IP & Pool') }}</span>
@@ -292,7 +292,7 @@
                         </a></li>
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('mikrotik-walled-garden') }}">
-                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Walled Garden') }}</span><span class="badge rounded-pill ms-2 badge-subtle-info">{{ __('New') }}</span>
+                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Walled Garden') }}</span>
                             </div>
                         </a></li>
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
@@ -311,7 +311,7 @@
                         </a></li>
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('mikrotik-traffic-monitor') }}">
-                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Live Traffic') }}</span><span class="badge rounded-pill ms-2 badge-subtle-success">{{ __('New') }}</span>
+                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Live Traffic') }}</span>
                             </div>
                         </a></li>
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
@@ -327,7 +327,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('mikrotik-hotspot-manager') }}">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-wifi"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-wifi"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Hotspot') }}</span>
                     </div>
                 </a>
@@ -335,7 +335,7 @@
             </li>
             <li class="nav-item">
                 <!-- label-->
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Customers') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -345,7 +345,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('new-customer') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-person-fill-add"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('New Customer') }}</span>
@@ -354,7 +354,7 @@
                 <a wire:navigate.hover wire:current.exact="active" class="nav-link"
                     href="{{ route('customers.index') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-people-fill"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Customers') }}</span>
@@ -363,7 +363,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('admin-tickets') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-chat-left-text-fill"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Support Tickets') }}</span>
@@ -373,13 +373,13 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#collections" role="button"
                     data-bs-toggle="collapse" aria-expanded="true" aria-controls="collections">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-cash-coin"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Collection') }}</span>
                     </div>
                 </a>
-                <ul class="nav collapse" id="collections" style="">
+                <ul class="nav nav-treeview collapse" id="collections" style="">
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('payment-collection') }}">
                             <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Payment Collection') }}</span></div>
@@ -400,7 +400,7 @@
             </li>
             <li class="nav-item">
                 <!-- label-->
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Reports') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -410,13 +410,13 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#reports" role="button"
                     data-bs-toggle="collapse" aria-expanded="true" aria-controls="reports">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-journal-text"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Reports') }}</span>
                     </div>
                 </a>
-                <ul class="nav collapse" id="reports" style="">
+                <ul class="nav nav-treeview collapse" id="reports" style="">
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('collection-report.index') }}">
                             <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('Collections Report') }}</span></div>
@@ -428,7 +428,7 @@
                     </li>
                     <li class="nav-item"><a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('dis-report') }}">
-                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('DIS Summary') }}</span><span class="badge rounded-pill ms-2 badge-subtle-success">{{ __('New') }}</span>
+                            <div class="d-flex align-items-center"><span class="nav-link-text ps-1">{{ __('DIS Summary') }}</span>
                             </div>
                         </a>
                     </li>
@@ -439,7 +439,7 @@
 
             {{-- ── Finance ── --}}
             <li class="nav-item">
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Finance') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -448,14 +448,14 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('admin.expenses') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-wallet2"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-wallet2"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Expense Management') }}</span>
                     </div>
                 </a>
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('admin.profit-summary') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="bi bi-graph-up-arrow text-success"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-graph-up-arrow text-success"></i></span>
                         <span class="nav-link-text ps-1">{{ __('Profit & Loss') }}</span>
                     </div>
                 </a>
@@ -464,7 +464,7 @@
 
             <li class="nav-item">
                 <!-- label-->
-                <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                <div class="nav-header navbar-vertical-label-wrapper">
                     <div class="col-auto navbar-vertical-label">{{ __('Admin') }}</div>
                     <div class="col ps-0">
                         <hr class="mb-0 navbar-vertical-divider" />
@@ -474,7 +474,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('address-setup') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-buildings"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Address Setup') }}</span>
@@ -484,7 +484,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('package-list-setup') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-box2"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Package Setup') }}</span>
@@ -494,7 +494,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('admin.purchase-requests') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-cart-check-fill"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Purchase Requests') }}</span>
@@ -504,7 +504,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('admin.resellers.index') }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-person-badge-fill"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Reseller Setup') }}</span>
@@ -514,13 +514,13 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#logsSetupDropdown" role="button"
                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="logsSetupDropdown">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-journal-text"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Logs & Audits') }}</span>
                     </div>
                 </a>
-                <ul class="nav collapse" id="logsSetupDropdown">
+                <ul class="nav nav-treeview collapse" id="logsSetupDropdown">
                     <li class="nav-item">
                         <a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('admin.activity-logs') }}">
@@ -561,7 +561,7 @@
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('admin.reviews') }}"
                     role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-chat-heart"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('Customer Reviews') }}</span>
@@ -572,13 +572,13 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#smsSetupDropdown" role="button"
                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="smsSetupDropdown">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon">
+                        <span class="nav-link-icon nav-icon">
                             <i class="bi bi-envelope-check"></i>
                         </span>
                         <span class="nav-link-text ps-1">{{ __('SMS Management') }}</span>
                     </div>
                 </a>
-                <ul class="nav collapse" id="smsSetupDropdown">
+                <ul class="nav nav-treeview collapse" id="smsSetupDropdown">
                     <li class="nav-item">
                         <a wire:navigate.hover wire:current="active" class="nav-link"
                             href="{{ route('sms-setup') }}">
@@ -605,7 +605,7 @@
             @if(!empty($adminCustomSections))
                 @foreach($adminCustomSections as $sectionTitle => $items)
                     <li class="nav-item">
-                        <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+                        <div class="nav-header navbar-vertical-label-wrapper">
                             <div class="col-auto navbar-vertical-label">{{ $sectionTitle }}</div>
                             <div class="col ps-0">
                                 <hr class="mb-0 navbar-vertical-divider" />
@@ -626,14 +626,14 @@
                                 <a class="nav-link dropdown-indicator collapsed" href="#{{ $dropdownId }}" role="button"
                                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="{{ $dropdownId }}">
                                     <div class="d-flex align-items-center">
-                                        <span class="nav-link-icon"><i class="{{ $itemIcon }}"></i></span>
+                                        <span class="nav-link-icon nav-icon"><i class="{{ $itemIcon }}"></i></span>
                                         <span class="nav-link-text ps-1">{{ __($itemTitle) }}</span>
                                         @if($pBadge)
                                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>
                                         @endif
                                     </div>
                                 </a>
-                                <ul class="nav collapse" id="{{ $dropdownId }}">
+                                <ul class="nav nav-treeview collapse" id="{{ $dropdownId }}">
                                     @foreach($pItem['children'] as $child)
                                         @php
                                             $cUrl = \App\Support\PluginNav::resolveUrl($child);
@@ -659,7 +659,7 @@
                                 <!-- Standalone Link -->
                                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ $targetUrl }}" role="button">
                                     <div class="d-flex align-items-center">
-                                        <span class="nav-link-icon"><i class="{{ $itemIcon }}"></i></span>
+                                        <span class="nav-link-icon nav-icon"><i class="{{ $itemIcon }}"></i></span>
                                         <span class="nav-link-text ps-1">{{ __($itemTitle) }}</span>
                                         @if($pBadge)
                                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>
@@ -674,9 +674,9 @@
         </ul>
     @endif
 @else
-    <ul class="navbar-nav flex-column mb-3" id="navbarVerticalNav">
+    <ul class="nav sidebar-menu flex-column mb-3" id="navbarVerticalNav">
         <li class="nav-item">
-            <div class="row navbar-vertical-label-wrapper mt-3 mb-2">
+            <div class="nav-header navbar-vertical-label-wrapper">
                 <div class="col-auto navbar-vertical-label">{{ __('Account') }}</div>
                 <div class="col ps-0">
                     <hr class="mb-0 navbar-vertical-divider" />
@@ -685,7 +685,7 @@
             <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('profile.show') }}"
                 role="button">
                 <div class="d-flex align-items-center">
-                    <span class="nav-link-icon"><i class="bi bi-person-fill"></i></span>
+                    <span class="nav-link-icon nav-icon"><i class="bi bi-person-fill"></i></span>
                     <span class="nav-link-text ps-1">{{ __('Profile') }}</span>
                 </div>
             </a>

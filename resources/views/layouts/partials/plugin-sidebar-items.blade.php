@@ -34,14 +34,14 @@
                 <a class="nav-link dropdown-indicator collapsed" href="#{{ $dropdownId }}" role="button"
                     data-bs-toggle="collapse" aria-expanded="false" aria-controls="{{ $dropdownId }}">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="{{ $pIcon }}"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="{{ $pIcon }}"></i></span>
                         <span class="nav-link-text ps-1">{{ __($pItem['title'] ?? '') }}</span>
                         @if($pBadge)
                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>
                         @endif
                     </div>
                 </a>
-                <ul class="nav collapse" id="{{ $dropdownId }}">
+                <ul class="nav nav-treeview collapse" id="{{ $dropdownId }}">
                     @foreach($pItem['children'] as $child)
                         @php
                             $cUrl = \App\Support\PluginNav::resolveUrl($child);
@@ -66,7 +66,7 @@
             @else
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ $pUrl }}" role="button">
                     <div class="d-flex align-items-center">
-                        <span class="nav-link-icon"><i class="{{ $pIcon }}"></i></span>
+                        <span class="nav-link-icon nav-icon"><i class="{{ $pIcon }}"></i></span>
                         <span class="nav-link-text ps-1">{{ __($pItem['title'] ?? '') }}</span>
                         @if($pBadge)
                             <span class="badge rounded-pill ms-auto {{ $pBadge['class'] }}">{{ $pBadge['text'] }}</span>

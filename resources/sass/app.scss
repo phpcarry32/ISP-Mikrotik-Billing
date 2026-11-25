@@ -41,3 +41,10 @@
 // 9. Consolidated custom project styles
 @import 'master';
 
+// 10. AdminLTE v4.10.2 full theme (vendored from the user-supplied ADMIN LTD
+//     template). Loads last so AdminLTE owns the layout chrome and components.
+@import 'vendor/adminlte/adminlte';
+
+// 11. Application-specific additions to the AdminLTE layout.
+@import 'adminlte-sidebar';
+

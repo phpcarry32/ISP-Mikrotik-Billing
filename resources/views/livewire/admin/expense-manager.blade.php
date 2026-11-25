@@ -1026,9 +1026,10 @@
         doc.write('<!DOCTYPE html><html><head><title>Expense Voucher</title>');
         doc.write(cssLinks);
         doc.write('<style>body { background-color: white !important; margin: 0; padding: 0; } * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }</style>');
-        doc.write('</head><body>');
+        doc.write('</' + 'head><body>');
         doc.write(printElement.outerHTML);
-        doc.write('</body></html>');
+        // Keep middleware from injecting page scripts into the print document string.
+        doc.write('</' + 'body></html>');
         doc.close();
 
         setTimeout(() => {
