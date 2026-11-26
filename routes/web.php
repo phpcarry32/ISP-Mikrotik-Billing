@@ -206,6 +206,7 @@ Route::middleware([
 
         // Admin Management Routes (Restricted to Admins, inaccessible to Resellers)
         Route::prefix('admin')->middleware(['admin'])->name('admin.')->group(function () {
+            Route::get('icons', \App\Http\Controllers\Admin\IconController::class)->name('icons');
             Route::resource('resellers', ResellerController::class)->except(['show']);
             Route::post('resellers/{reseller}/adjust-balance', [ResellerController::class, 'adjustBalance'])->name('resellers.adjust-balance');
             Route::get('resellers/{reseller}/transactions', [ResellerController::class, 'getTransactionsJson'])->name('resellers.transactions');

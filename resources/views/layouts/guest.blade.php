@@ -10,7 +10,7 @@
         <!-- ===============================================-->
         <title>{{ siteUrlSettings('site_title') ?? config('app.name') }}</title>
 
-        <link rel="shortcut icon" href="{{ site_image(siteUrlSettings('site_favicon'), 'images/favicon.png') }}" type="image/x-icon">
+        <x-site-favicon />
 
         @vite(['resources/sass/guest.scss', 'resources/js/app.js'])
         <script>

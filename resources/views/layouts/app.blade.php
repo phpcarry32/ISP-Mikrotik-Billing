@@ -13,7 +13,7 @@
     <!-- ===============================================-->
     <title>{{ siteUrlSettings('site_title') ?? config('app.name') }}</title>
 
-    <link rel="shortcut icon" href="{{ site_image(siteUrlSettings('site_favicon'), 'images/favicon.png') }}" type="image/x-icon">
+    <x-site-favicon />
 
     <!-- ===============================================-->
     <!--    Favicon-->
@@ -104,18 +104,7 @@
 
                 @include('layouts.partials.topnav')
                 @if (isset($header))
-                    <div class="card mb-3">
-                        <div class="bg-holder d-none d-lg-block bg-card"
-                            style="background-image:url({{ asset('images/corner-4.png') }});">
-                        </div><!--/.bg-holder-->
-                        <div class="card-body position-relative">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <h3 class="text-center">{{ $header }}</h3>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <div class="isp-page-heading"><div class="isp-page-title">{{ $header }}</div></div>
                 @endif
                 <script>
                     var storedNavbarPosition = localStorage.getItem('navbarPosition');
@@ -158,11 +147,6 @@
                 {{ $slot }}
                 <footer class="footer">
                     <div class="row g-0 justify-content-between fs-10 mt-4 mb-3 px-3">
-                        <div class="col-12 col-sm-auto text-center">
-                            <p class="mb-0 text-600">{{ __('Thank you for stay with us') }} <span class="d-none d-sm-inline-block">|
-                                </span><br class="d-sm-none" /> 2024 &copy; <a
-                                    href="https://github.com/rohan9222">{{ __('Rohan') }}</a></p>
-                        </div>
                         <div class="col-12 col-sm-auto text-center">
                             <p class="mb-0 text-600">v1.0.0</p>
                         </div>
@@ -244,10 +228,15 @@
                 init() {
                     this.applyTheme(this.theme);
 
-                    // For Livewire SPA support
-                    window.addEventListener('livewire:navigated', () => {
+                    this.onThemeNavigate = () => {
+                        this.theme = localStorage.getItem('theme') || 'auto';
                         this.applyTheme(this.theme);
-                    });
+                    };
+                    document.addEventListener('livewire:navigated', this.onThemeNavigate);
+                },
+
+                destroy() {
+                    document.removeEventListener('livewire:navigated', this.onThemeNavigate);
                 },
 
                 setTheme(theme) {
@@ -460,10 +449,6 @@
 
     @stack('scripts')
     {!! \App\Support\Hooks::applyFilters('layout.scripts', '') !!}
-
-    {{-- Attribution notice — required by LICENSE. Do not remove. See: https://codepagol.com --}}
-    <div id="codepagol-attribution" style="display:none" aria-hidden="true"
-         data-credit="Powered by CodePagol | https://codepagol.com"></div>
 
 </body>
 </html>

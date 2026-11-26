@@ -8,6 +8,7 @@ use App\Models\CustomersInfo;
 use App\Models\HotspotSale;
 use App\Models\Reseller;
 use App\Models\ResellerCommission;
+use App\Models\RouterList;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -155,12 +156,33 @@ class DashboardController extends Controller
         }
 
         try {
-            $systemOverview = app(MikrotikController::class)->systemOverview();
+            $systemOverview = app(MikrotikController::class)->routerList(null, '/system/resource/print', '/system resource print', [], false);
         } catch (\Exception $e) {
             $systemOverview = [];
         }
 
-        // Calculate total cashflow, income, and revenue difference for the year
-        return view('dashboard', compact('results', 'customersData', 'billInformationData', 'systemOverview', 'resellerData'));
+        $canViewCollections = hasAccess(['Super Admin'], ['payment-collection-report', 'payment-history', 'collection-list', 'amount-collection']);
+        $recentCollections = $canViewCollections
+            ? CollectionSummary::with('customer:id,customer_unique_id,customer_name')->orderByDesc('collection_date')->orderByDesc('id')->limit(6)->get()
+            : collect();
+        $routers = RouterList::select(['id', 'router_name', 'ip_address', 'action'])->orderBy('router_name')->get();
+        $customerStatuses = ['active', 'pending', 'free', 'disable', 'inactive'];
+        $knownStatuses = array_sum(array_map(fn ($status) => $statusCounts[$status] ?? 0, $customerStatuses));
+        $dashboardCharts = [
+            'months' => array_map(fn ($month) => Carbon::create($currentYear, $month, 1)->translatedFormat('M'), range(1, 12)),
+            'currentYear' => $currentYear,
+            'previousYear' => $previousYear,
+            'collections' => array_column($results, 'income_current_year'),
+            'previousCollections' => array_column($results, 'cashflow_previous_year'),
+            'customerLabels' => [__('Active'), __('Pending'), __('Free'), __('Temporarily disabled'), __('Inactive'), __('Other')],
+            'customerValues' => [...array_map(fn ($status) => $statusCounts[$status] ?? 0, $customerStatuses), $customersData['total'] - $knownStatuses],
+            'billingLabels' => array_map(fn ($status) => __(ucfirst($status)), $statuses),
+            'billingRent' => array_column($billingByStatus, 'monthly_rent'),
+            'billingAdvance' => array_column($billingByStatus, 'advance'),
+            'billingDue' => array_map(fn ($row) => abs($row['due_amount']), array_values($billingByStatus)),
+            'labels' => ['collections' => __('Collections'), 'rent' => __('Monthly rent'), 'advance' => __('Advance'), 'due' => __('Outstanding'), 'customers' => __('customers')],
+        ];
+
+        return view('dashboard', compact('results', 'customersData', 'billInformationData', 'systemOverview', 'resellerData', 'recentCollections', 'canViewCollections', 'routers', 'dashboardCharts'));
     }
 }

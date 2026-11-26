@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{{ siteUrlSettings('site_description') ?? '' }}">
 
-    <link rel="shortcut icon" href="{{ site_image(siteUrlSettings('site_favicon')) }}" type="image/x-icon">
+    <x-site-favicon />
 
     @vite(['resources/sass/main-site.scss', 'resources/js/main-site.js'])
 
@@ -49,20 +49,7 @@
         <div class="container text-center">
             {{-- Logo / Brand --}}
             <a class="navbar-brand" href="#top">
-                @if (siteUrlSettings('site_logo'))
-                    <img class="d-inline-block align-text-top" style="width:190px;height:53px;"
-                        src="{{ site_image(siteUrlSettings('site_logo')) }}" alt="logo" />
-                @else
-                    @if (siteUrlSettings('site_icon'))
-                        <img class="d-inline-block align-text-top" src="{{ site_image(siteUrlSettings('site_icon')) }}"
-                            alt="" width="40" />
-                        <span
-                            class="font-sans-serif text-success">{{ siteUrlSettings('site_name') ?? config('app.name') }}</span>
-                    @else
-                        <span
-                            class="font-sans-serif text-success">{{ siteUrlSettings('site_name') ?? config('app.name') }}</span>
-                    @endif
-                @endif
+                <x-application-logo />
             </a>
 
             {{-- Nav Links --}}
@@ -978,13 +965,7 @@
                     <div class="col-lg-4 col-md-6 col-12 mb-4 mb-lg-0">
                         <div>
                             <a href="#top">
-                                @if (siteUrlSettings('site_logo'))
-                                    <img class="d-inline-block align-text-top mb-3" style="max-width: 190px;"
-                                        src="{{ site_image(siteUrlSettings('site_logo')) }}" alt="logo" />
-                                @else
-                                    <h3 class="text-white fw-bold">
-                                        {{ siteUrlSettings('site_name') ?? config('app.name') }}</h3>
-                                @endif
+                                <x-application-logo />
                             </a>
                             <p class="mb-1"><i
                                     class="bi bi-geo-alt me-2"></i>{{ siteUrlSettings('site_address') ?? __('Our Head Office') }}

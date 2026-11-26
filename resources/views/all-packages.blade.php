@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>{{ __('All Packages') }} - {{ siteUrlSettings('site_name') ?? config('app.name') }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="shortcut icon" href="{{ site_image(siteUrlSettings('site_favicon')) }}" type="image/x-icon">
+    <x-site-favicon />
     
     @vite(['resources/sass/main-site.scss', 'resources/js/app.js'])
 

@@ -1,10 +1,10 @@
-@if (siteUrlSettings('site_logo'))
-    <img class="me-2" style="width: 190px; height: 53px;" src="{{ site_image(siteUrlSettings('site_logo')) }}" alt="logo"/>
-@else
-    @if (siteUrlSettings('site_icon'))
-        <img class="me-2" src="{{ site_image(siteUrlSettings('site_icon')) }}" alt="" width="40" />
-        <span class="font-sans-serif text-success">{{ siteUrlSettings('site_name') ?? 'Code Pagol' }}</span>
-    @else
-        <span class="font-sans-serif text-success">{{ siteUrlSettings('site_name') ?? 'Code Pagol' }}</span>
-    @endif
-@endif
+@php
+    $siteName = siteUrlSettings('site_name') ?: config('app.name');
+    $brandLogo = \App\Support\SiteBranding::resolve('site_logo');
+@endphp
+<span {{ $attributes->class(['application-brand', 'application-brand-logo' => (bool) $brandLogo]) }}>
+    <img class="application-brand-image" src="{{ $brandLogo ?? \App\Support\SiteBranding::asset() }}"
+        alt="{{ $brandLogo ? $siteName : '' }}" width="{{ $brandLogo ? 176 : 34 }}" height="{{ $brandLogo ? 44 : 34 }}"
+        onerror="this.onerror=null; this.src='{{ asset('images/site-icon.svg') }}'; this.closest('.application-brand').classList.remove('application-brand-logo');">
+    <span class="application-brand-name">{{ $siteName }}</span>
+</span>

@@ -1,91 +1,26 @@
-<div class="zoom-in pb-5" x-data="{ 
-    step: @entangle('step'),
-    isLarge: window.innerWidth >= 992
-}" x-init="window.addEventListener('resize', () => isLarge = window.innerWidth >= 992)">
-
-    <x-slot name="header">
-        <h2 class="h4 font-weight-bold text-dark mb-0">
-            <i class="bi bi-person-plus me-2 text-success"></i>{{ __('New Customer Registration') }}
-        </h2>
-    </x-slot>
-
-    <!-- Progress Steps Bar (Mobile Only - Horizontally Scrollable) -->
-    <div class="card border-0 shadow-sm mb-4 d-lg-none" x-show="!isLarge" x-transition.opacity>
-        <div class="card-body p-3">
-            <div class="d-flex align-items-center justify-content-between position-relative px-2 overflow-auto" style="scrollbar-width: none; -ms-overflow-style: none; gap: 15px;">
-                <!-- Inner Container for Steps Line behind -->
-                <div class="position-absolute bg-light" style="height: 4px; left: 10%; right: 10%; top: 38%; transform: translateY(-50%); z-index: 1;">
-                    <div class="bg-success" style="height: 100%; transition: width 0.3s;"
-                         :style="'width: ' + ((step - 1) * @if(!auth()->user()->hasRole('Reseller')) 25 @else 33.33 @endif) + '%'"></div>
-                </div>
-
-                <!-- Step 1: Personal Info -->
-                <div class="d-flex flex-column align-items-center position-relative flex-shrink-0" style="z-index: 2; cursor: pointer; width: 60px;" @click="$wire.validateStepAndGo(1)">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-center" 
-                         style="width: 40px; height: 40px; border: 2px solid; font-size: 0.9rem; transition: all 0.3s;"
-                         :style="step >= 1 ? 'background-color: var(--cp-success); border-color: var(--cp-success); color: #fff; box-shadow: 0 0 10px rgba(40, 167, 69, 0.2);' : 'background-color: #fff; border-color: #dee2e6; color: #6c757d;'">
-                        <span x-show="step <= 1">1</span>
-                        <i x-show="step > 1" class="bi bi-check-lg fw-bold"></i>
-                    </div>
-                    <span class="small mt-1 text-center fw-bold" style="font-size: 0.7rem; white-space: nowrap;" :class="step === 1 ? 'text-success' : 'text-muted'">{{ __('Personal') }}</span>
-                </div>
-
-                <!-- Step 2: Address -->
-                <div class="d-flex flex-column align-items-center position-relative flex-shrink-0" style="z-index: 2; cursor: pointer; width: 60px;" @click="$wire.validateStepAndGo(2)">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-center" 
-                         style="width: 40px; height: 40px; border: 2px solid; font-size: 0.9rem; transition: all 0.3s;"
-                         :style="step >= 2 ? 'background-color: var(--cp-success); border-color: var(--cp-success); color: #fff; box-shadow: 0 0 10px rgba(40, 167, 69, 0.2);' : 'background-color: #fff; border-color: #dee2e6; color: #6c757d;'">
-                        <span x-show="step <= 2">2</span>
-                        <i x-show="step > 2" class="bi bi-check-lg fw-bold"></i>
-                    </div>
-                    <span class="small mt-1 text-center fw-bold" style="font-size: 0.7rem; white-space: nowrap;" :class="step === 2 ? 'text-success' : 'text-muted'">{{ __('Address') }}</span>
-                </div>
-
-                <!-- Step 3: Server Info -->
-                @if(!auth()->user()->hasRole('Reseller'))
-                <div class="d-flex flex-column align-items-center position-relative flex-shrink-0" style="z-index: 2; cursor: pointer; width: 60px;" @click="$wire.validateStepAndGo(3)">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-center" 
-                         style="width: 40px; height: 40px; border: 2px solid; font-size: 0.9rem; transition: all 0.3s;"
-                         :style="step >= 3 ? 'background-color: var(--cp-success); border-color: var(--cp-success); color: #fff; box-shadow: 0 0 10px rgba(40, 167, 69, 0.2);' : 'background-color: #fff; border-color: #dee2e6; color: #6c757d;'">
-                        <span x-show="step <= 3">3</span>
-                        <i x-show="step > 3" class="bi bi-check-lg fw-bold"></i>
-                    </div>
-                    <span class="small mt-1 text-center fw-bold" style="font-size: 0.7rem; white-space: nowrap;" :class="step === 3 ? 'text-success' : 'text-muted'">{{ __('Network') }}</span>
-                </div>
-                @endif
-
-                <!-- Step 4 / 3: Billing -->
-                <div class="d-flex flex-column align-items-center position-relative flex-shrink-0" style="z-index: 2; cursor: pointer; width: 60px;" @click="$wire.validateStepAndGo(@if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif)">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-center" 
-                         style="width: 40px; height: 40px; border: 2px solid; font-size: 0.9rem; transition: all 0.3s;"
-                         :style="step >= @if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif ? 'background-color: var(--cp-success); border-color: var(--cp-success); color: #fff; box-shadow: 0 0 10px rgba(40, 167, 69, 0.2);' : 'background-color: #fff; border-color: #dee2e6; color: #6c757d;'">
-                        <span x-show="step <= @if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif">@if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif</span>
-                        <i x-show="step > @if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif" class="bi bi-check-lg fw-bold"></i>
-                    </div>
-                    <span class="small mt-1 text-center fw-bold" style="font-size: 0.7rem; white-space: nowrap;" :class="step === @if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif ? 'text-success' : 'text-muted'">{{ __('Billing') }}</span>
-                </div>
-
-                <!-- Step 5 / 4: Office Info -->
-                <div class="d-flex flex-column align-items-center position-relative flex-shrink-0" style="z-index: 2; cursor: pointer; width: 60px;" @click="$wire.validateStepAndGo(@if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif)">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-center" 
-                         style="width: 40px; height: 40px; border: 2px solid; font-size: 0.9rem; transition: all 0.3s;"
-                         :style="step === @if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif ? 'background-color: var(--cp-success); border-color: var(--cp-success); color: #fff; box-shadow: 0 0 10px rgba(40, 167, 69, 0.2);' : 'background-color: #fff; border-color: #dee2e6; color: #6c757d;'">
-                        <span>@if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif</span>
-                    </div>
-                    <span class="small mt-1 text-center fw-bold" style="font-size: 0.7rem; white-space: nowrap;" :class="step === @if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif ? 'text-success' : 'text-muted'">{{ __('Office') }}</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
+<div class="create-customer-page" x-data="{ step: @entangle('step'), isLarge: window.innerWidth >= 992 }" @resize.window="isLarge = window.innerWidth >= 992">
+    <header class="customer-form-heading">
+        <h1>{{ __('New customer') }}</h1>
+        <a href="{{ route(auth()->user()->hasRole('Reseller') ? 'reseller.customers.index' : 'customers.index') }}" wire:navigate class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-2"></i>{{ __('Customers') }}</a>
+    </header>
+    @php
+        $formSteps = auth()->user()->hasRole('Reseller')
+            ? ['Personal', 'Address', 'Billing', 'Office']
+            : ['Personal', 'Address', 'Network', 'Billing', 'Office'];
+    @endphp
+    <nav class="customer-form-steps d-lg-none" aria-label="{{ __('Registration steps') }}">
+        @foreach($formSteps as $label)
+            <button type="button" :class="{ 'is-active': step === {{ $loop->iteration }} }" :aria-current="step === {{ $loop->iteration }} ? 'step' : null" @click="$wire.validateStepAndGo({{ $loop->iteration }})">{{ __($label) }}</button>
+        @endforeach
+    </nav>
     <!-- Main Stack Form -->
     <form wire:submit.prevent="save">
-        <div class="row g-3"> 
+        <div class="row g-3">
             <!-- Step 1: Customer Information -->
             <div class="col-12" x-show="isLarge || step === 1" x-transition.opacity>
-                <x-mikrotik.section-form :class="'row'">
+                <x-customer-form-section>
                     <x-slot name="title">
-                        <span class="text-success fw-bold"><i class="bi bi-person me-2"></i>{{ __('Customer Information') }}</span>
+                        {{ __('Customer Information') }}
                     </x-slot>
                     <x-slot name="aside">
                         <x-mikrotik.form-group
@@ -140,15 +75,15 @@
                             </div>
                         @endif
                     </x-slot>
-                    <x-section-border/>
-                </x-mikrotik.section-form>
+
+                </x-customer-form-section>
             </div>
 
             <!-- Step 2: Customer Address -->
             <div class="col-12" x-show="isLarge || step === 2" x-transition.opacity>
-                <x-mikrotik.section-form :class="'row'">
+                <x-customer-form-section>
                     <x-slot name="title">
-                        <span class="text-success fw-bold"><i class="bi bi-geo-alt me-2"></i>{{ __('Customer Address') }}</span>
+                        {{ __('Customer Address') }}
                     </x-slot>
                     <x-slot name="aside">
                         @foreach ($addressFields as $addressField)
@@ -162,17 +97,17 @@
                             />
                         @endforeach
                     </x-slot>
-                    <x-section-border/>
-                </x-mikrotik.section-form>
+
+                </x-customer-form-section>
             </div>
 
             <!-- Step 3: Server Information -->
             @if(!auth()->user()->hasRole('Reseller'))
             <div class="col-12" x-show="isLarge || step === 3" x-transition.opacity>
                 @can('mikrotik-user-create')
-                    <x-mikrotik.section-form :class="'row'">
+                    <x-customer-form-section>
                         <x-slot name="title">
-                            <span class="text-success fw-bold"><i class="bi bi-hdd-network me-2"></i>{{ __('Server Information') }}</span>
+                            {{ __('Server Information') }}
                         </x-slot>
                         <x-slot name="aside">
                             <x-mikrotik.form-group
@@ -296,17 +231,17 @@
                                 :groupstyle="$router_name != '' ? '' : 'display: none;'"
                             />
                         </x-slot>
-                        <x-section-border/>
-                    </x-mikrotik.section-form>
+
+                    </x-customer-form-section>
                 @endcan
             </div>
             @endif
 
             <!-- Step 4 / 3 (Reseller): Billing Information -->
             <div class="col-12" x-show="isLarge || step === @if(!auth()->user()->hasRole('Reseller')) 4 @else 3 @endif" x-transition.opacity>
-                <x-mikrotik.section-form :class="'row'">
+                <x-customer-form-section>
                     <x-slot name="title">
-                        <span class="text-success fw-bold"><i class="bi bi-cash-stack me-2"></i>{{ __('Billing Information') }}</span>
+                        {{ __('Billing Information') }}
                     </x-slot>
                     <x-slot name="aside">
                         <x-mikrotik.form-group
@@ -362,15 +297,15 @@
                             readonly
                         />
                     </x-slot>
-                    <x-section-border/>
-                </x-mikrotik.section-form>
+
+                </x-customer-form-section>
             </div>
 
             <!-- Step 5 / 4 (Reseller): Office Information -->
             <div class="col-12" x-show="isLarge || step === @if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif" x-transition.opacity>
-                <x-mikrotik.section-form :class="'row'">
+                <x-customer-form-section>
                     <x-slot name="title">
-                        <span class="text-success fw-bold"><i class="bi bi-briefcase me-2"></i>{{ __('Office Information') }}</span>
+                        {{ __('Office Information') }}
                     </x-slot>
                     <x-slot name="aside">
                         <x-mikrotik.form-group
@@ -442,74 +377,36 @@
                             name="security_deposit"
                         />
                     </x-slot>
-                    <x-section-border/>
-                </x-mikrotik.section-form>
+
+                </x-customer-form-section>
             </div>
 
-            <!-- Buttons Layout: Multi-step Navigation for Mobile vs Simple Submit for Large Screens -->
-            <div class="col-12 m-0">
-                <!-- Mobile Navigation Controls -->
-                <div class="d-lg-none d-flex justify-content-between p-2" x-show="!isLarge">
-                    <div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary px-3 py-1.5" style="border-radius: 6px;"
-                                x-show="step > 1" @click="$wire.validateStepAndGo(step - 1)">
-                            <i class="bi bi-arrow-left me-1"></i>{{ __('Back') }}
-                        </button>
-                    </div>
+            <div class="col-12">
+                <div class="customer-form-actions">
+                    <a href="{{ route('new-customer') }}" wire:navigate class="btn btn-outline-secondary">{{ __('Clear form') }}</a>
                     <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-success px-3 py-1.5" style="border-radius: 6px;"
-                                x-show="step < @if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif" @click="$wire.validateStepAndGo(step + 1)">
-                            {{ __('Next') }}<i class="bi bi-arrow-right ms-1"></i>
+                        <button type="button" class="btn btn-outline-secondary d-lg-none" x-show="step > 1" @click="$wire.validateStepAndGo(step - 1)" wire:loading.attr="disabled">{{ __('Back') }}</button>
+                        <button type="button" class="btn btn-primary d-lg-none" x-show="step < {{ count($formSteps) }}" @click="$wire.validateStepAndGo(step + 1)" wire:loading.attr="disabled">{{ __('Next') }}<i class="bi bi-arrow-right ms-2"></i></button>
+                        <button type="submit" class="btn btn-primary" x-show="isLarge || step === {{ count($formSteps) }}" wire:loading.attr="disabled">
+                            <span wire:loading.remove wire:target="save">{{ __('Create customer') }}</span>
+                            <span wire:loading wire:target="save">{{ __('Saving…') }}</span>
                         </button>
-                        <button type="submit" class="btn btn-sm btn-success px-4 py-1.5" style="border-radius: 6px;"
-                                x-show="step === @if(!auth()->user()->hasRole('Reseller')) 5 @else 4 @endif">
-                            <i class="bi bi-check-circle me-1"></i>{{ __('Save') }}
-                        </button>
-                        <button type="reset" class="btn btn-sm btn-outline-danger px-3 py-1.5" style="border-radius: 6px;"
-                                x-show="step === 1" wire:click="$refresh">{{ __('Clear') }}</button>
                     </div>
                 </div>
-
-                <!-- Desktop Classic Controls -->
-                <div class="d-none d-lg-flex justify-content-end gap-2 p-2 mt-3" x-show="isLarge">
-                    <button type="submit" class="btn btn-sm btn-success px-4 py-2" style="border-radius: 6px;">
-                        <i class="bi bi-check-circle me-1"></i>{{ __('Save') }}
-                    </button>
-                    <button type="reset" class="btn btn-sm btn-danger px-3 py-2" style="border-radius: 6px;" wire:click="$refresh">
-                        <i class="bi bi-x-circle me-1"></i>{{ __('Clear All') }}
-                    </button>
-                </div>
             </div>
-
         </div>
     </form>
 </div>
 
-@push('scripts')
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // Remove invalid class and errors on focus
-            $('input, textarea, select').on('focus', function () {
-                $(this).removeClass('is-invalid');
-                $(this).nextAll('.invalid-feedback').remove();
-            });
-
-            // Listen for Mikrotik error
-            Livewire.on('mikrotikError', (interfaces) => {
-                Swal.fire({
-                    title: "{{ __('Are you sure?') }}",
-                    text: interfaces,
-                    icon: "warning",
-                    showCancelButton: true,
-                    confirmButtonColor: "#3085d6",
-                    cancelButtonColor: "#d33",
-                    confirmButtonText: "{{ __('Yes, create it!') }}"
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        @this.createUser();
-                    }
-                });
-            });
-        });
-    </script>
-@endpush
+@script
+<script>
+    $wire.on('mikrotikError', (interfaces) => {
+        Swal.fire({
+            title: @js(__('Create customer without router connection?')),
+            text: typeof interfaces === 'string' ? interfaces : (interfaces.message || Object.values(interfaces).join(' ')),
+            icon: 'warning', showCancelButton: true,
+            confirmButtonText: @js(__('Create customer'))
+        }).then(result => { if (result.isConfirmed) $wire.createUser(); });
+    });
+</script>
+@endscript

@@ -1,4 +1,13 @@
 @import 'breakpoints';
+@import 'brand-icons';
+
+.login-application-brand { justify-content: center; flex-wrap: wrap; padding: 24px; }
+.login-application-brand .application-brand-image { width: 64px; height: 64px; }
+.login-application-brand .application-brand-name { font-size: 26px; color: #06764f; }
+.login-application-brand.application-brand-logo .application-brand-image { width: auto; max-width: 240px; height: auto; max-height: 100px; }
+@media (min-width: 768px) {
+    .box__image-container .desktop-view:has(> .login-application-brand) { display: flex; align-items: center; justify-content: center; }
+}
 
 $teal-green: #06ad73;
 $teal-green-light: #1dae7cc3;
