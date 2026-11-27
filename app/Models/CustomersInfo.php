@@ -92,12 +92,12 @@ class CustomersInfo extends Model
 
     public function inventoryAssignments()
     {
-        return $this->hasMany(\Plugins\InventoryManager\Models\InventoryAssignment::class, 'customer_id');
+        return $this->hasMany(CustomerEquipment::class, 'customer_id');
     }
 
-    public function activeAssignedItems()
+    public function activeEquipments()
     {
-        return $this->hasMany(\Plugins\InventoryManager\Models\InventoryItem::class, 'assigned_customer_id')->where('status', 'deployed');
+        return $this->hasMany(CustomerEquipment::class, 'customer_id')->where('status', 'active');
     }
 
     public function collectionSummary()

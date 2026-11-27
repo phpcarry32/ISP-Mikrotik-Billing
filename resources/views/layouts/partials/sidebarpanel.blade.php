@@ -464,6 +464,13 @@
                         <span class="nav-link-text ps-1">{{ __('Expense Management') }}</span>
                     </div>
                 </a>
+                <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('admin.inventory') }}"
+                    role="button">
+                    <div class="d-flex align-items-center">
+                        <span class="nav-link-icon nav-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
+                        <span class="nav-link-text ps-1">{{ __('Inventory & Assets') }}</span>
+                    </div>
+                </a>
                 <a wire:navigate.hover wire:current="active" class="nav-link"
                     href="{{ route('admin.profit-summary') }}" role="button">
                     <div class="d-flex align-items-center">

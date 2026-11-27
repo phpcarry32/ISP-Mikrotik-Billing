@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ProfitSummaryController;
 use App\Http\Controllers\Admin\ResellerController;
 use App\Livewire\Admin\ExpenseManager;
+use App\Livewire\Admin\InventoryManager;
 use App\Livewire\Admin\ActivityLogViewer;
 use App\Livewire\Admin\ManagePurchaseRequests;
 use App\Livewire\Admin\LoginLogViewer;
@@ -219,6 +220,7 @@ Route::middleware([
 
             // Expense tracking
             Route::get('expenses', ExpenseManager::class)->name('expenses');
+            Route::get('inventory', InventoryManager::class)->name('inventory');
 
             // Profit & Loss summary
             Route::get('profit-summary', [ProfitSummaryController::class, 'index'])->name('profit-summary');

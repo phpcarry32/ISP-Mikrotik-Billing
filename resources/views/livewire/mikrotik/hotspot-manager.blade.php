@@ -39,27 +39,8 @@
             color: #3730a3;
             word-break: break-all;
         }
-        .stat-card {
-            border-radius: 14px;
-            padding: 1.1rem 1.4rem;
-            color: #fff;
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            box-shadow: 0 4px 18px rgba(0,0,0,.12);
-            transition: transform .2s;
-        }
-        .stat-card:hover { transform: translateY(-3px); }
-        .stat-card .stat-icon { font-size: 2.2rem; opacity: .85; }
-        .stat-card .stat-value { font-size: 1.7rem; font-weight: 800; line-height: 1; }
-        .stat-card .stat-label { font-size: .78rem; opacity: .85; text-transform: uppercase; letter-spacing: 1px; }
-        .nav-tabs .nav-link { border-radius: 8px 8px 0 0; font-size: .85rem; padding: .5rem .9rem; }
-        .nav-tabs .nav-link.active { font-weight: 600; }
         .online-dot { width:10px; height:10px; border-radius:50%; background:#22c55e; display:inline-block; animation: pulse 1.5s infinite; margin-right:4px; }
         @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-        .hs-table thead th { background:#343a40; color:#fff; font-size:.75rem; text-transform:none; letter-spacing:0; padding: 8px 10px; border: 1px solid #454d55; }
-        .hs-table tbody td { padding: 6px 10px; font-size: .8rem; border: 1px solid #dee2e6; vertical-align: middle; }
-        .hs-table tbody tr:hover { background-color: rgba(0,0,0,0.03); }
         .icon-action { cursor: pointer; padding: 2px 4px; border-radius: 3px; font-size: .9rem; }
         .icon-delete { color: #dc3545; }
         .icon-lock { color: #343a40; }
@@ -169,7 +150,7 @@
         {{-- Resources Bar --}}
         @if($routerResources)
         <div class="col-12">
-            <div class="card border-0 shadow-sm overflow-hidden" style="background: #f8fafc;">
+            <div class="card card-outline card-info mb-3">
                 <div class="card-body py-2 px-3 d-flex align-items-center gap-4 flex-wrap">
                     <div class="resource-mini"><i class="bi bi-cpu me-1"></i>{{ __('CPU:') }} <span class="resource-val">{{ $routerResources['cpu-load'] ?? 0 }}%</span></div>
                     <div class="resource-mini"><i class="bi bi-memory me-1"></i>{{ __('MEM:') }} <span class="resource-val">
@@ -186,39 +167,39 @@
         @endif
 
         <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
-                <i class="bi bi-people-fill stat-icon"></i>
-                <div>
-                    <div class="stat-value">{{ count($users) }}</div>
-                    <div class="stat-label">{{ __('Total Users') }}</div>
+            <div class="small-box text-bg-primary">
+                <div class="inner">
+                    <h3>{{ count($users) }}</h3>
+                    <p>{{ __('Total Users') }}</p>
                 </div>
+                <i class="small-box-icon bi bi-people-fill"></i>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#22c55e,#16a34a)">
-                <i class="bi bi-wifi stat-icon"></i>
-                <div>
-                    <div class="stat-value">{{ $onlineCount }}</div>
-                    <div class="stat-label">{{ __('Online Now') }}</div>
+            <div class="small-box text-bg-success">
+                <div class="inner">
+                    <h3>{{ $onlineCount }}</h3>
+                    <p>{{ __('Online Now') }}</p>
                 </div>
+                <i class="small-box-icon bi bi-wifi"></i>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#f59e0b,#d97706)">
-                <i class="bi bi-ticket-perforated stat-icon"></i>
-                <div>
-                    <div class="stat-value">{{ $totalVouchers - $usedVouchers }}</div>
-                    <div class="stat-label">{{ __('Unused Vouchers') }}</div>
+            <div class="small-box text-bg-warning">
+                <div class="inner">
+                    <h3>{{ $totalVouchers - $usedVouchers }}</h3>
+                    <p>{{ __('Unused Vouchers') }}</p>
                 </div>
+                <i class="small-box-icon bi bi-ticket-perforated"></i>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="stat-card" style="background:linear-gradient(135deg,#0ea5e9,#0284c7)">
-                <i class="bi bi-cash-coin stat-icon"></i>
-                <div>
-                    <div class="stat-value">{{ siteUrlSettings('site_currency') ?? '৳' }}{{ number_format($monthIncome,0) }}</div>
-                    <div class="stat-label">{{ __('This Month Income') }}</div>
+            <div class="small-box text-bg-info">
+                <div class="inner">
+                    <h3>{{ siteUrlSettings('site_currency') ?? '৳' }}{{ number_format($monthIncome,0) }}</h3>
+                    <p>{{ __('This Month Income') }}</p>
                 </div>
+                <i class="small-box-icon bi bi-cash-coin"></i>
             </div>
         </div>
     </div>
@@ -226,8 +207,10 @@
     <div class="row g-3">
         {{-- Sales Chart --}}
         <div class="col-12">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white fw-bold"><i class="bi bi-graph-up text-primary me-1"></i>{{ __('Last 7 Days Sales') }}</div>
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-graph-up me-2 text-primary"></i>{{ __('Last 7 Days Sales') }}</h3>
+                </div>
                 <div class="card-body">
                     <div id="salesChart" style="min-height: 200px;"></div>
                 </div>
@@ -236,10 +219,12 @@
 
         {{-- Active Sessions Mini --}}
         <div class="col-lg-6">
-            <div class="card h-100 border-0 shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-bold"><i class="bi bi-activity text-success me-1"></i>{{ __('Active Sessions') }}</span>
-                    <button class="btn btn-xs btn-outline-secondary" wire:click="refreshSessions"><i class="bi bi-arrow-clockwise"></i></button>
+            <div class="card card-outline card-success h-100">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-broadcast me-2 text-success"></i>{{ __('Active Sessions') }} ({{ count($sessions ?? []) }})</h3>
+                    <div class="card-tools">
+                        <button class="btn btn-xs btn-outline-primary" wire:click="$set('activeTab','sessions')">{{ __('View All') }}</button>
+                    </div>
                 </div>
                 <div class="card-body p-0" style="max-height:350px;overflow-y:auto">
                     <table class="table table-sm align-middle mb-0 hs-table">
@@ -263,10 +248,12 @@
 
         {{-- Hotspot Logs --}}
         <div class="col-lg-3">
-            <div class="card h-100 border-0 shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <span class="fw-bold"><i class="bi bi-file-earmark-text text-warning me-1"></i>{{ __('Live Hotspot Log') }}</span>
-                    <button class="btn btn-xs btn-outline-secondary" wire:click="refreshLogs"><i class="bi bi-arrow-clockwise"></i></button>
+            <div class="card card-outline card-warning h-100">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-file-earmark-text text-warning me-1"></i>{{ __('Live Hotspot Log') }}</h3>
+                    <div class="card-tools">
+                        <button class="btn btn-xs btn-outline-secondary" wire:click="refreshLogs"><i class="bi bi-arrow-clockwise"></i></button>
+                    </div>
                 </div>
                 <div class="card-body p-3" style="max-height:350px;overflow-y:auto">
                     @forelse($hsLogs as $log)
@@ -286,16 +273,20 @@
 
         {{-- Today Income / Stats --}}
         <div class="col-lg-3">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white fw-bold"><i class="bi bi-cash me-1 text-success"></i>{{ __('Today Income') }}</div>
+            <div class="card card-outline card-success mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-cash me-1 text-success"></i>{{ __('Today Income') }}</h3>
+                </div>
                 <div class="card-body text-center py-4">
                     <div style="font-size:2.4rem;font-weight:900;color:#16a34a">{{ siteUrlSettings('site_currency') ?? '৳' }}{{ number_format($todayIncome,2) }}</div>
                     <small class="text-muted">{{ now()->format('d M Y') }}</small>
                 </div>
             </div>
             
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white fw-bold"><i class="bi bi-server me-1 text-primary"></i>{{ __('Hotspot Servers') }}</div>
+            <div class="card card-outline card-info">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-server me-1 text-primary"></i>{{ __('Hotspot Servers') }}</h3>
+                </div>
                 <div class="card-body p-0">
                     @forelse($servers as $sv)
                     <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
@@ -317,16 +308,18 @@
     @if($activeTab==='users')
     <div class="row g-3">
         <div class="col-12">
-            <div class="card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-people me-1 text-primary"></i>{!! __('Hotspot Users on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!} <span class="badge bg-secondary ms-1">{{ count($users) }}</span></span>
-                    <button type="button" class="btn btn-sm btn-primary no-print" wire:click="startAddUser">
-                        <i class="bi bi-plus-lg me-1"></i>{{ __('Add User') }}
-                    </button>
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-people me-2 text-primary"></i>{!! __('Hotspot Users on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!} <span class="badge bg-secondary ms-1">{{ count($users) }}</span></h3>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-sm btn-primary no-print" wire:click="startAddUser">
+                            <i class="bi bi-plus-lg me-1"></i>{{ __('Add User') }}
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-users-{{ $selectedRouter }}">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-users-{{ $selectedRouter }}">
                             <thead class="table-light">
                                 <tr>
                                     <th>{{ __('Server') }}</th>
@@ -385,17 +378,19 @@
     {{-- SESSIONS TAB --}}
     {{-- ====================================================================== --}}
     @if($activeTab==='sessions')
-    <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-activity text-success me-1"></i>{!! __('Active Sessions on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!}</span>
-            <button class="btn btn-sm btn-outline-success no-print" wire:click="refreshSessions" wire:loading.attr="disabled">
-                <span wire:loading.remove wire:target="refreshSessions"><i class="bi bi-arrow-clockwise me-1"></i>{{ __('Refresh') }}</span>
-                <span wire:loading wire:target="refreshSessions"><span class="spinner-border spinner-border-sm"></span></span>
-            </button>
+    <div class="card card-outline card-success">
+        <div class="card-header">
+            <h3 class="card-title"><i class="bi bi-activity text-success me-2"></i>{!! __('Active Sessions on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!}</h3>
+            <div class="card-tools">
+                <button class="btn btn-sm btn-outline-success no-print" wire:click="refreshSessions" wire:loading.attr="disabled">
+                    <span wire:loading.remove wire:target="refreshSessions"><i class="bi bi-arrow-clockwise me-1"></i>{{ __('Refresh') }}</span>
+                    <span wire:loading wire:target="refreshSessions"><span class="spinner-border spinner-border-sm"></span></span>
+                </button>
+            </div>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-sessions-{{ $selectedRouter }}">
+                <table class="table table-striped table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-sessions-{{ $selectedRouter }}">
                     <thead><tr>
                         <th>#</th><th>{{ __('User') }}</th><th>{{ __('IP Address') }}</th><th>{{ __('MAC Address') }}</th><th>{{ __('Uptime') }}</th><th>{{ __('Download') }}</th><th>{{ __('Upload') }}</th><th>{{ __('Server') }}</th><th class="no-print">{{ __('Action') }}</th>
                     </tr></thead>
@@ -433,8 +428,10 @@
     <div class="row g-3">
         {{-- Generator Form --}}
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-primary text-white"><i class="bi bi-ticket-perforated-fill me-1"></i>{{ __('Voucher Generator') }}</div>
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-ticket-perforated-fill me-2 text-primary"></i>{{ __('Voucher Generator') }}</h3>
+                </div>
                 <div class="card-body">
                     <form wire:submit.prevent="generateVouchers" id="voucher-gen-form">
                         <div class="mb-2">
@@ -585,12 +582,12 @@
 
             {{-- Batch overview --}}
             @if($voucherBatches->isNotEmpty())
-            <div class="card mb-3">
-                <div class="card-header d-flex justify-content-between">
-                    <span class="small fw-bold"><i class="bi bi-collection me-1"></i>{{ __('Batches') }}</span>
+            <div class="card card-outline card-secondary mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-collection me-2"></i>{{ __('Batches') }}</h3>
                 </div>
                 <div class="card-body p-0">
-                    <table class="table table-sm align-middle mb-0 hs-table">
+                    <table class="table table-striped table-hover align-middle mb-0 hs-table">
                         <thead><tr><th>{{ __('Batch') }}</th><th>{{ __('Profile') }}</th><th>{{ __('Price') }}</th><th>{{ __('Unused') }}</th><th>{{ __('Used') }}</th><th class="no-print">{{ __('Actions') }}</th></tr></thead>
                         <tbody>
                         @foreach($voucherBatches as $b)
@@ -642,10 +639,10 @@
             </div>
 
             {{-- Voucher Table --}}
-            <div class="card">
+            <div class="card card-outline card-primary">
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height:420px;overflow-y:auto">
-                        <table class="table table-sm align-middle mb-0 hs-table" wire:key="tbl-vouchers-{{ $selectedRouter }}">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table" wire:key="tbl-vouchers-{{ $selectedRouter }}">
                             <thead>
                                 <tr>
                                     <th width="60"></th>
@@ -743,16 +740,18 @@
     @if($activeTab==='profiles')
     <div class="row g-3">
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header {{ $editUserProfileId ? 'bg-warning text-dark' : 'bg-info text-dark' }} d-flex justify-content-between align-items-center">
-                    <span>
+            <div class="card card-outline {{ $editUserProfileId ? 'card-warning' : 'card-info' }}">
+                <div class="card-header">
+                    <h3 class="card-title">
                         <i class="bi bi-{{ $editUserProfileId ? 'pencil-square' : 'plus-circle' }} me-1"></i>
                         {{ $editUserProfileId ? __('Edit User Profile') : __('Add User Profile') }}
-                    </span>
+                    </h3>
                     @if($editUserProfileId)
-                    <button type="button" class="btn btn-sm btn-outline-dark" wire:click="startAddUserProfile" title="{{ __('Clear form / Add new') }}">
-                        <i class="bi bi-plus-lg me-1"></i>{{ __('New') }}
-                    </button>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-xs btn-outline-dark" wire:click="startAddUserProfile" title="{{ __('Clear form / Add new') }}">
+                            <i class="bi bi-plus-lg me-1"></i>{{ __('New') }}
+                        </button>
+                    </div>
                     @endif
                 </div>
                 <div class="card-body">
@@ -816,12 +815,14 @@
             </div>
 
             {{-- Linked packages from billing DB --}}
-            <div class="card mt-3 border-0 shadow-sm">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <span class="small fw-bold"><i class="bi bi-box-seam me-1"></i>{{ __('Packages in DB') }}</span>
-                    <button class="btn btn-xs btn-primary" wire:click="syncDatabasePackages" wire:loading.attr="disabled">
-                        <i class="bi bi-arrow-repeat me-1"></i>{{ __('Sync to Router') }}
-                    </button>
+            <div class="card card-outline card-secondary mt-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-box-seam me-2"></i>{{ __('Packages in DB') }}</h3>
+                    <div class="card-tools">
+                        <button class="btn btn-xs btn-primary" wire:click="syncDatabasePackages" wire:loading.attr="disabled">
+                            <i class="bi bi-arrow-repeat me-1"></i>{{ __('Sync to Router') }}
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     @forelse($hotspotPackages as $pkg)
@@ -840,18 +841,20 @@
         </div>
 
         <div class="col-lg-8">
-            <div class="card mb-3">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-person-badge me-1 text-info"></i>{!! __('User Profiles on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!}
+            <div class="card card-outline card-info mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-person-badge me-2 text-info"></i>{!! __('User Profiles on :router', ['router' => '<strong>' . e($selectedRouter) . '</strong>']) !!}
                         <span class="badge bg-secondary ms-1">{{ count($userProfiles) }}</span>
-                    </span>
-                    <button type="button" class="btn btn-sm btn-info text-dark" wire:click="startAddUserProfile">
-                        <i class="bi bi-plus-lg me-1"></i>{{ __('Add Profile') }}
-                    </button>
+                    </h3>
+                    <div class="card-tools">
+                        <button type="button" class="btn btn-sm btn-info text-dark" wire:click="startAddUserProfile">
+                            <i class="bi bi-plus-lg me-1"></i>{{ __('Add Profile') }}
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-up-{{ $selectedRouter }}">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-up-{{ $selectedRouter }}">
                             <thead><tr>
                                 <th>{{ __('Name') }}</th>
                                 <th>{{ __('Rate Limit') }}</th>
@@ -919,8 +922,10 @@
     <div class="row g-3">
         {{-- Record Sale Form --}}
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-success text-white"><i class="bi bi-cash-coin me-1"></i>{{ __('Record Sale / Payment') }}</div>
+            <div class="card card-outline card-success">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-cash-coin me-2 text-success"></i>{{ __('Record Sale / Payment') }}</h3>
+                </div>
                 <div class="card-body">
                     <form wire:submit.prevent="recordSale">
                         <div class="mb-2">
@@ -1001,11 +1006,13 @@
                     <button class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.75rem" wire:click="$set('report_from', '{{ now()->toDateString() }}'); $set('report_to', '{{ now()->toDateString() }}')">{{ __('Today') }}</button>
                 </div>
             </div>
-            <div class="card">
-                <div class="card-header"><i class="bi bi-receipt me-1"></i>{{ __('Sales Records') }}</div>
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-receipt me-2 text-primary"></i>{{ __('Sales Records') }}</h3>
+                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-sales-{{ $selectedRouter }}">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table data-table" wire:key="tbl-sales-{{ $selectedRouter }}">
                             <thead><tr><th>{{ __('Date') }}</th><th>{{ __('User') }}</th><th>{{ __('Profile') }}</th><th>{{ __('Amount') }}</th><th>{{ __('Method') }}</th><th>{{ __('Voucher') }}</th><th>{{ __('Note') }}</th><th class="no-print">{{ __('Del') }}</th></tr></thead>
                             <tbody>
                             @forelse($sales as $s)
@@ -1070,21 +1077,30 @@
     {{-- Summary Cards --}}
     <div class="row g-3 mb-3">
         <div class="col-md-4">
-            <div class="card text-center py-3 border-0 shadow-sm">
-                <div style="font-size:1.8rem;font-weight:800;color:#16a34a">{{ siteUrlSettings('site_currency') ?? '৳' }}{{ number_format($r['total'] ?? 0, 2) }}</div>
-                <small class="text-muted">{!! __('Total Income (:from &rarr; :to)', ['from' => e($r['from'] ?? ''), 'to' => e($r['to'] ?? '')]) !!}</small>
+            <div class="small-box text-bg-success">
+                <div class="inner">
+                    <h3>{{ siteUrlSettings('site_currency') ?? '৳' }}{{ number_format($r['total'] ?? 0, 2) }}</h3>
+                    <p>{!! __('Total Income (:from &rarr; :to)', ['from' => e($r['from'] ?? ''), 'to' => e($r['to'] ?? '')]) !!}</p>
+                </div>
+                <div class="small-box-icon"><i class="bi bi-cash-stack"></i></div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card text-center py-3 border-0 shadow-sm">
-                <div style="font-size:1.8rem;font-weight:800;color:#6366f1">{{ $r['count'] ?? 0 }}</div>
-                <small class="text-muted">{{ __('Total Sales') }}</small>
+            <div class="small-box text-bg-primary">
+                <div class="inner">
+                    <h3>{{ $r['count'] ?? 0 }}</h3>
+                    <p>{{ __('Total Sales') }}</p>
+                </div>
+                <div class="small-box-icon"><i class="bi bi-cart-check"></i></div>
             </div>
         </div>
         <div class="col-md-4">
-            <div class="card text-center py-3 border-0 shadow-sm">
-                <div style="font-size:1.8rem;font-weight:800;color:#f59e0b">{{ siteUrlSettings('site_currency') ?? '৳' }}{{ $r['count'] > 0 ? number_format(($r['total'] ?? 0) / $r['count'], 2) : '0.00' }}</div>
-                <small class="text-muted">{{ __('Avg Per Sale') }}</small>
+            <div class="small-box text-bg-warning">
+                <div class="inner">
+                    <h3>{{ siteUrlSettings('site_currency') ?? '৳' }}{{ $r['count'] > 0 ? number_format(($r['total'] ?? 0) / $r['count'], 2) : '0.00' }}</h3>
+                    <p>{{ __('Avg Per Sale') }}</p>
+                </div>
+                <div class="small-box-icon"><i class="bi bi-graph-up"></i></div>
             </div>
         </div>
     </div>
@@ -1092,11 +1108,13 @@
     <div class="row g-3">
         {{-- Daily breakdown --}}
         <div class="col-lg-8">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header"><i class="bi bi-bar-chart me-1 text-primary"></i>{{ __('Daily Income Breakdown') }}</div>
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-bar-chart me-2 text-primary"></i>{{ __('Daily Income Breakdown') }}</h3>
+                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0 hs-table data-table">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table data-table">
                             <thead><tr><th>{{ __('Date') }}</th><th>{{ __('Sales Count') }}</th><th>{{ __('Total Amount') }}</th><th>{{ __('% of Period') }}</th></tr></thead>
                             <tbody>
                             @php $grandTotal = $r['total'] ?? 0; @endphp
@@ -1129,8 +1147,10 @@
 
         {{-- By Profile --}}
         <div class="col-lg-4">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header"><i class="bi bi-pie-chart me-1 text-info"></i>{{ __('Income by Profile') }}</div>
+            <div class="card card-outline card-info">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-pie-chart me-2 text-info"></i>{{ __('Income by Profile') }}</h3>
+                </div>
                 <div class="card-body p-0">
                     @forelse($byProfile as $bp)
                     <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
@@ -1147,9 +1167,11 @@
             </div>
 
             {{-- Voucher summary --}}
-            <div class="card mt-3 border-0 shadow-sm">
-                <div class="card-header"><i class="bi bi-ticket me-1 text-warning"></i>{{ __('Voucher Summary') }}</div>
-                <div class="card-body py-2">
+            <div class="card card-outline card-warning mt-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-ticket me-2 text-warning"></i>{{ __('Voucher Summary') }}</h3>
+                </div>
+                <div class="card-body">
                     <div class="d-flex justify-content-between small border-bottom py-1"><span>{{ __('Total Vouchers') }}</span><strong>{{ $totalVouchers }}</strong></div>
                     <div class="d-flex justify-content-between small border-bottom py-1"><span>{{ __('Used') }}</span><strong class="text-warning">{{ $usedVouchers }}</strong></div>
                     <div class="d-flex justify-content-between small py-1"><span>{{ __('Unused') }}</span><strong class="text-success">{{ $totalVouchers - $usedVouchers }}</strong></div>
@@ -1167,15 +1189,16 @@
         {{-- ── Left Column: Server Overview + Server Profiles ── --}}
         <div class="col-lg-6">
             {{-- Hotspot Servers --}}
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header d-flex align-items-center gap-2">
-                    <i class="bi bi-server text-primary"></i>
-                    <strong>{{ __('Hotspot Servers') }}</strong>
-                    <span class="badge bg-secondary ms-auto">{{ count($servers) }}</span>
+            <div class="card card-outline card-primary mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-server me-2 text-primary"></i>{{ __('Hotspot Servers') }}</h3>
+                    <div class="card-tools">
+                        <span class="badge bg-secondary">{{ count($servers) }}</span>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0 hs-table" wire:key="setup-srv">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table" wire:key="setup-srv">
                             <thead><tr><th>{{ __('Name') }}</th><th>{{ __('Interface') }}</th><th>{{ __('Address Pool') }}</th><th>{{ __('Profile') }}</th></tr></thead>
                             <tbody>
                                 @forelse($servers as $s)
@@ -1186,7 +1209,6 @@
                                     <td><small>{{ $s['profile'] ?? '-' }}</small></td>
                                 </tr>
                                 @empty
-                                Middle:
                                 <tr><td colspan="4" class="text-center text-muted py-3">{{ __('No hotspot servers found.') }}</td></tr>
                                 @endforelse
                             </tbody>
@@ -1196,14 +1218,13 @@
             </div>
 
             {{-- Server Profiles --}}
-            <div class="card border-0 shadow-sm">
-                <div class="card-header d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-text text-info"></i>
-                    <strong>{{ __('Server Profiles') }}</strong>
+            <div class="card card-outline card-info">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-file-earmark-text me-2 text-info"></i>{{ __('Server Profiles') }}</h3>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-sm table-hover align-middle mb-0 hs-table" wire:key="setup-sprof">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table" wire:key="setup-sprof">
                             <thead><tr><th>{{ __('Name') }}</th><th>{{ __('Hotspot Address') }}</th><th>{{ __('DNS Name') }}</th><th>{{ __('Login By') }}</th></tr></thead>
                             <tbody>
                                 @forelse($profiles as $p)
@@ -1226,13 +1247,14 @@
         {{-- ── Right Column: Quick Stats + Link to Profiles Tab ── --}}
         <div class="col-lg-6">
             {{-- Active Sessions Summary --}}
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header d-flex align-items-center gap-2">
-                    <i class="bi bi-activity text-success"></i>
-                    <strong>{{ __('Live Status') }}</strong>
-                    <button class="btn btn-xs btn-outline-success ms-auto" wire:click="refreshSessions">
-                        <i class="bi bi-arrow-clockwise"></i> {{ __('Refresh') }}
-                    </button>
+            <div class="card card-outline card-success mb-3">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-activity me-2 text-success"></i>{{ __('Live Status') }}</h3>
+                    <div class="card-tools">
+                        <button class="btn btn-xs btn-outline-success" wire:click="refreshSessions">
+                            <i class="bi bi-arrow-clockwise"></i> {{ __('Refresh') }}
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body">
                     <div class="row g-2 text-center">
@@ -1259,18 +1281,19 @@
             </div>
 
             {{-- User Profiles Quick View (Read-only, manage in Profiles tab) --}}
-            <div class="card border-0 shadow-sm">
-                <div class="card-header d-flex align-items-center gap-2">
-                    <i class="bi bi-person-badge text-info"></i>
-                    <strong>{{ __('User Profiles') }}</strong>
-                    <span class="badge bg-info text-dark ms-auto">{{ count($userProfiles) }}</span>
-                    <button class="btn btn-xs btn-outline-primary" wire:click="$set('activeTab','profiles')">
-                        <i class="bi bi-pencil-square me-1"></i>{{ __('Manage') }}
-                    </button>
+            <div class="card card-outline card-info">
+                <div class="card-header">
+                    <h3 class="card-title"><i class="bi bi-person-badge me-2 text-info"></i>{{ __('User Profiles') }}</h3>
+                    <div class="card-tools">
+                        <span class="badge bg-info text-dark me-1">{{ count($userProfiles) }}</span>
+                        <button class="btn btn-xs btn-outline-primary" wire:click="$set('activeTab','profiles')">
+                            <i class="bi bi-pencil-square me-1"></i>{{ __('Manage') }}
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive" style="max-height:300px;overflow-y:auto">
-                        <table class="table table-sm align-middle mb-0 hs-table" wire:key="setup-uprof-ro">
+                        <table class="table table-striped table-hover align-middle mb-0 hs-table" wire:key="setup-uprof-ro">
                             <thead><tr><th>{{ __('Name') }}</th><th>{{ __('Rate Limit') }}</th><th>{{ __('Shared') }}</th><th>{{ __('Session Timeout') }}</th></tr></thead>
                             <tbody>
                                 @forelse($userProfiles as $p)

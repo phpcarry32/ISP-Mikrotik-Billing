@@ -12,6 +12,8 @@ use App\Models\PaymentSummary;
 use App\Models\CollectionSummary;
 use App\Models\RouterList;
 use App\Models\PackageList;
+use App\Models\InventoryItem;
+use App\Models\CustomerEquipment;
 use App\Services\MikrotikApiService;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
@@ -50,9 +52,25 @@ class CustomerProfile extends Component
     public $ticketPriority = 'medium';
     public $ticketDescription = '';
 
+    // Change Package Modal State
+    public $showPackageModal = false;
+    public $selectedPackageId = '';
+    public $packageNote = '';
+
     // Date Filter for Ledger
     public $ledgerStartDate = '';
     public $ledgerEndDate = '';
+
+    // Equipment Assignment Modal State
+    public bool $showAssignEquipmentModal = false;
+    public ?int $selectedInventoryItemId = null;
+    public string $equipmentType = 'onu';
+    public string $equipmentDeviceName = '';
+    public string $equipmentSerial = '';
+    public string $equipmentMac = '';
+    public string $equipmentOwnership = 'company_provided';
+    public $equipmentDeposit = 0;
+    public string $equipmentNotes = '';
 
     public function mount($id)
     {
@@ -81,7 +99,7 @@ class CustomerProfile extends Component
 
     public function setTab($tab)
     {
-        $validTabs = ['overview', 'billing', 'mikrotik', 'optical', 'diagnostics', 'tickets', 'activity'];
+        $validTabs = ['overview', 'billing', 'mikrotik', 'traffic', 'optical', 'diagnostics', 'tickets', 'equipment', 'notifications', 'activity'];
         if (in_array($tab, $validTabs)) {
             $this->activeTab = $tab;
             if ($tab === 'mikrotik') {
@@ -379,6 +397,181 @@ class CustomerProfile extends Component
         $this->isDiagnosing = false;
     }
 
+    // ─────────────────────────────────────────────────────────────────────────────
+    // CHANGE PACKAGE LOGIC
+    // ─────────────────────────────────────────────────────────────────────────────
+    public function openPackageModal()
+    {
+        $customer = $this->getCustomerProperty();
+        $this->selectedPackageId = $customer->package_id ?? '';
+        $this->packageNote = '';
+        $this->showPackageModal = true;
+    }
+
+    public function closePackageModal()
+    {
+        $this->showPackageModal = false;
+    }
+
+    public function submitPackageChange()
+    {
+        $this->validate([
+            'selectedPackageId' => 'required|exists:package_lists,id',
+        ]);
+
+        $customer = $this->getCustomerProperty();
+        $newPackage = PackageList::find($this->selectedPackageId);
+        if (!$newPackage) return;
+
+        DB::transaction(function () use ($customer, $newPackage) {
+            $oldPackageId = $customer->package_id;
+            $customer->update([
+                'package_id' => $newPackage->id,
+            ]);
+
+            // Update Billing monthly rent if configured
+            if ($customer->billing) {
+                $customer->billing->update([
+                    'monthly_rent' => $newPackage->price,
+                ]);
+            }
+
+            // Sync with MikroTik PPP profile if router is connected
+            if ($customer->pppUser) {
+                $customer->pppUser->update([
+                    'profile' => $newPackage->package ?? $newPackage->plan_label,
+                ]);
+
+                // Try pushing to router if active
+                $router = RouterList::where('router_name', $customer->pppUser->router_name)->first();
+                if ($router && !empty($router->ip_address) && !empty($router->user_name)) {
+                    try {
+                        $api = new MikrotikApiService($router->ip_address, (int)($router->api_port ?: 8728), $router->user_name, $router->password, 4);
+                        if ($api->connect()) {
+                            $api->comm('/ppp/secret/set', [
+                                '.id' => $customer->pppUser->username,
+                                'profile' => $newPackage->package ?? $newPackage->plan_label,
+                            ]);
+                            $api->disconnect();
+                        }
+                    } catch (\Throwable $e) {
+                        // Logged or handled gracefully without disrupting DB change
+                    }
+                }
+            }
+
+            LogTable::create([
+                'record_id' => $customer->customer_unique_id,
+                'action' => 'Package Changed',
+                'table_name' => 'customers_infos',
+                'old_data' => 'Package ID: ' . $oldPackageId,
+                'new_data' => 'Package: ' . $newPackage->plan_label . ' (Price: ' . $newPackage->price . '). Note: ' . $this->packageNote,
+            ]);
+        });
+
+        $this->showPackageModal = false;
+        $this->dispatch('alert', ['type' => 'success', 'message' => 'Customer package updated successfully.']);
+    }
+
+    public function openAssignEquipmentModal()
+    {
+        $this->resetValidation();
+        $this->reset([
+            'selectedInventoryItemId', 'equipmentDeviceName', 'equipmentSerial', 
+            'equipmentMac', 'equipmentDeposit', 'equipmentNotes'
+        ]);
+        $this->equipmentType = 'onu';
+        $this->equipmentOwnership = 'company_provided';
+        $this->showAssignEquipmentModal = true;
+    }
+
+    public function updatedSelectedInventoryItemId($itemId)
+    {
+        if ($itemId) {
+            $item = InventoryItem::find($itemId);
+            if ($item) {
+                $this->equipmentDeviceName = $item->name;
+                $this->equipmentType = in_array($item->category, ['onu', 'router']) ? $item->category : 'other';
+            }
+        }
+    }
+
+    public function saveAssignEquipment()
+    {
+        $this->validate([
+            'equipmentDeviceName' => 'required|string|max:191',
+            'equipmentSerial' => 'nullable|string|max:100',
+            'equipmentMac' => 'nullable|string|max:100',
+            'equipmentOwnership' => 'required|string|in:company_provided,customer_owned,purchased_from_isp',
+            'equipmentDeposit' => 'nullable|numeric|min:0',
+        ]);
+
+        $customer = $this->getCustomerProperty();
+        if (!$customer) {
+            return;
+        }
+
+        $item = null;
+        if ($this->selectedInventoryItemId) {
+            $item = InventoryItem::find($this->selectedInventoryItemId);
+            if ($item && $item->stock_quantity > 0) {
+                $item->decrement('stock_quantity', 1);
+            }
+        }
+
+        $warrantyMonths = $item ? $item->warranty_months : 12;
+        $warrantyExpiry = now()->addMonths($warrantyMonths);
+
+        CustomerEquipment::create([
+            'customer_id' => $customer->id,
+            'inventory_item_id' => $this->selectedInventoryItemId,
+            'item_type' => $this->equipmentType,
+            'device_name' => $this->equipmentDeviceName,
+            'serial_number' => $this->equipmentSerial,
+            'mac_address' => $this->equipmentMac,
+            'ownership_type' => $this->equipmentOwnership,
+            'deposit_or_charge' => $this->equipmentDeposit ?? 0,
+            'assigned_date' => now(),
+            'warranty_expiry_date' => $warrantyExpiry,
+            'status' => 'active',
+            'condition_notes' => $this->equipmentNotes,
+            'assigned_by' => auth()->id(),
+        ]);
+
+        $this->showAssignEquipmentModal = false;
+        $this->dispatch('alert', ['type' => 'success', 'message' => 'Equipment assigned to customer successfully.']);
+    }
+
+    public function returnEquipment(int $equipmentId)
+    {
+        $eq = CustomerEquipment::findOrFail($equipmentId);
+        $eq->update([
+            'status' => 'returned',
+            'return_date' => now(),
+        ]);
+
+        // Restock inventory if tied to an inventory item
+        if ($eq->inventory_item_id) {
+            $item = InventoryItem::find($eq->inventory_item_id);
+            if ($item) {
+                $item->increment('stock_quantity', 1);
+            }
+        }
+
+        $this->dispatch('alert', ['type' => 'success', 'message' => 'Equipment returned and restocked in inventory.']);
+    }
+
+    public function markEquipmentDamaged(int $equipmentId)
+    {
+        $eq = CustomerEquipment::findOrFail($equipmentId);
+        $eq->update([
+            'status' => 'damaged',
+            'return_date' => now(),
+        ]);
+
+        $this->dispatch('alert', ['type' => 'warning', 'message' => 'Equipment marked as damaged.']);
+    }
+
     public function getCustomerProperty()
     {
         return CustomersInfo::with([
@@ -437,12 +630,44 @@ class CustomerProfile extends Component
             ],
         ];
 
+        // Packages list for Change Package modal
+        $packages = PackageList::orderBy('plan_label')->get();
+
+        // Notification Logs
+        $notifications = DB::table('notification_logs')
+            ->latest()
+            ->take(20)
+            ->get();
+
+        // User Login Logs
+        $loginLogs = DB::table('user_login_logs')
+            ->where('username', $customer->customer_unique_id)
+            ->orWhere('username', $customer->pppUser->username ?? '---')
+            ->latest()
+            ->take(15)
+            ->get();
+
+        // Customer Equipments and Available Inventory Items
+        $customerEquipments = CustomerEquipment::with(['inventoryItem', 'assigner'])
+            ->where('customer_id', $customer->id)
+            ->latest()
+            ->get();
+
+        $availableInventory = InventoryItem::where('status', 'active')
+            ->orderBy('name')
+            ->get();
+
         return view('livewire.customer-profile', [
             'customer' => $customer,
             'collections' => $collections,
             'tickets' => $tickets,
             'logs' => $logs,
             'chartData' => $monthlyChartData,
+            'packages' => $packages,
+            'notifications' => $notifications,
+            'loginLogs' => $loginLogs,
+            'customerEquipments' => $customerEquipments,
+            'availableInventory' => $availableInventory,
         ]);
     }
 }
