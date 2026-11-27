@@ -1,0 +1,194 @@
+// =============================================================================
+// _compact-ui.scss — Unified Compact & Cohesive UI Package
+// Harmonizes buttons, icons, form controls, badges and action packs
+// =============================================================================
+
+// 1. Button Universal Standardization (Tighter, Modern, Scaled)
+.btn {
+    --bs-btn-padding-y: 0.35rem;
+    --bs-btn-padding-x: 0.75rem;
+    --bs-btn-font-size: 0.8125rem; // ~13px
+    --bs-btn-border-radius: 0.25rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    transition: all 0.15s ease-in-out;
+
+    // Small icons inside buttons
+    > i, > svg, > .bi {
+        font-size: 0.9em;
+        line-height: 1;
+        vertical-align: middle;
+    }
+}
+
+// Compact Button Small (.btn-sm)
+.btn-sm,
+.btn-group-sm > .btn {
+    --bs-btn-padding-y: 0.22rem;
+    --bs-btn-padding-x: 0.55rem;
+    --bs-btn-font-size: 0.75rem; // 12px
+    --bs-btn-border-radius: 0.25rem;
+    min-height: 28px;
+    gap: 0.25rem;
+
+    > i, > svg, > .bi {
+        font-size: 0.85em;
+    }
+}
+
+// Extra Small Button (.btn-xs)
+.btn-xs {
+    padding: 0.15rem 0.45rem !important;
+    font-size: 0.7rem !important; // ~11px
+    line-height: 1.25 !important;
+    min-height: 22px !important;
+    border-radius: 0.2rem !important;
+    font-weight: 500 !important;
+    gap: 0.2rem !important;
+
+    > i, > svg, > .bi {
+        font-size: 0.75rem !important;
+    }
+}
+
+// Large buttons (.btn-lg) scaled down to normal human proportions
+.btn-lg,
+.btn-group-lg > .btn {
+    --bs-btn-padding-y: 0.5rem;
+    --bs-btn-padding-x: 1.1rem;
+    --bs-btn-font-size: 0.875rem; // 14px instead of 18px+
+    --bs-btn-border-radius: 0.35rem;
+}
+
+// 2. Action Button Packs (Tables, Cards, Toolbars)
+.action-btns,
+.table-actions,
+.btn-pack {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+
+    .btn {
+        width: 28px;
+        height: 28px;
+        min-width: 28px;
+        padding: 0;
+        font-size: 0.75rem;
+        border-radius: 0.25rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+
+        > i, > svg, > .bi {
+            font-size: 0.85rem;
+            margin: 0;
+        }
+    }
+}
+
+// 3. Form Controls & Inputs (Compact standard)
+.form-control,
+.form-select {
+    font-size: 0.8125rem; // 13px
+    padding: 0.35rem 0.65rem;
+    min-height: calc(1.5em + 0.7rem + 2px); // ~34px
+    border-radius: 0.25rem;
+}
+
+.form-control-sm,
+.form-select-sm {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    min-height: 28px;
+}
+
+.form-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: var(--bs-secondary-color);
+}
+
+.input-group-text {
+    font-size: 0.8125rem;
+    padding: 0.35rem 0.65rem;
+}
+
+// 4. Badges (Neat & Clean Pill / Compact)
+.badge {
+    font-size: 0.6875rem; // 11px
+    font-weight: 600;
+    padding: 0.25em 0.5em;
+    letter-spacing: 0.02em;
+}
+
+// 5. Card Header & Toolbars
+.card-header {
+    padding: 0.6rem 0.9rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.card-body {
+    padding: 0.9rem;
+}
+
+// 6. Navigation Topbar & Mobile Bottom Nav Tightening
+.isp-topbar {
+    min-height: 48px !important;
+    height: 48px !important;
+    padding: 0 14px !important;
+
+    .isp-icon-button {
+        width: 32px !important;
+        height: 32px !important;
+        font-size: 14px !important;
+    }
+
+    .isp-search-input {
+        font-size: 12.5px !important;
+        height: 32px !important;
+        padding-left: 32px !important;
+    }
+
+    .isp-search-icon {
+        font-size: 13px !important;
+        left: 10px !important;
+    }
+
+    .isp-profile-toggle {
+        min-height: 34px !important;
+        padding: 2px 4px !important;
+    }
+
+    .avatar {
+        width: 30px !important;
+        height: 30px !important;
+    }
+}
+
+// Mobile bottom navigation bar
+.navigation.fixed-bottom {
+    height: 46px !important;
+    border-radius: 0 !important;
+
+    ul li a {
+        .icon {
+            font-size: 1.15em !important;
+            line-height: 1.2em !important;
+        }
+        .text {
+            font-size: 0.65em !important;
+        }
+    }
+
+    ul .active {
+        .icon { transform: translateY(-16px) !important; }
+        .text { transform: translateY(6px) !important; }
+    }
+}
+

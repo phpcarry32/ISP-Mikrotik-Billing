@@ -17,7 +17,11 @@
     <div class="collapse navbar-collapse" id="navbarVerticalCollapse">
         <div class="sidebar-wrapper navbar-vertical-content" tabindex="-1">
             <nav aria-label="{{ __('Administration') }}">
-                @include('layouts.partials.sidebarpanel')
+                @if (request()->is('network*'))
+                    @include('layouts.partials.network-sidebar')
+                @else
+                    @include('layouts.partials.sidebarpanel')
+                @endif
             </nav>
         </div>
     </div>

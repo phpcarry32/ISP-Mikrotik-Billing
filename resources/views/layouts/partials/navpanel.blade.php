@@ -106,6 +106,13 @@
                 @endforeach
             @endif
             <li class="nav-item">
+                <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('mikrotik.dashboard') }}"
+                    role="button">
+                    <div class="d-flex align-items-center">
+                        <span class="nav-link-icon"><i class="bi bi-speedometer2 text-success" aria-hidden="true"></i></span>
+                        <span class="nav-link-text ps-1">{{ __('Router Dashboard') }}</span>
+                    </div>
+                </a>
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('mikrotik-sync') }}"
                     role="button">{{ __('Mikrotik Sync') }}</a>
             </li>

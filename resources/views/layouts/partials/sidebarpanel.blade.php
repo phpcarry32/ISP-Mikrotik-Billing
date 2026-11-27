@@ -243,6 +243,30 @@
                         <hr class="mb-0 navbar-vertical-divider" />
                     </div>
                 </div>
+
+                {{-- ── Network Operations / OLT Workspace Link ── --}}
+                <a wire:navigate.hover wire:current="active" class="nav-link text-info fw-semibold" href="{{ route('network.dashboard') }}"
+                    role="button">
+                    <div class="d-flex align-items-center">
+                        <span class="nav-link-icon nav-icon">
+                            <i class="bi bi-hdd-network-fill text-info" aria-hidden="true"></i>
+                        </span>
+                        <span class="nav-link-text ps-1">{{ __('Network Ops (OLT)') }}</span>
+                        <span class="badge bg-info-subtle text-info border ms-auto" style="font-size: 0.6rem; padding: 2px 4px;">OLT</span>
+                    </div>
+                </a>
+
+                <!-- parent pages-->
+                <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('mikrotik.dashboard') }}"
+                    role="button">
+                    <div class="d-flex align-items-center">
+                        <span class="nav-link-icon nav-icon">
+                            <i class="bi bi-speedometer2 text-success" aria-hidden="true"></i>
+                        </span>
+                        <span class="nav-link-text ps-1">{{ __('Router Dashboard') }}</span>
+                    </div>
+                </a>
+
                 <!-- parent pages-->
                 <a wire:navigate.hover wire:current="active" class="nav-link" href="{{ route('mikrotik-sync') }}"
                     role="button">

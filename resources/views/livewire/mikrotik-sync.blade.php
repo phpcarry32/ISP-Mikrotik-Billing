@@ -117,6 +117,9 @@
 
                                     <!-- Action Buttons -->
                                     <div class="d-flex gap-1">
+                                        <a href="{{ route('mikrotik.dashboard', $router->id) }}" class="btn btn-sm btn-outline-success p-1" title="{{ __('Hardware & Interface Dashboard') }}">
+                                            <i class="bi bi-speedometer2" style="font-size: 0.85rem;"></i>
+                                        </a>
                                         <button class="btn btn-sm btn-outline-danger p-1" title="{{ __('Delete') }}" wire:click="delete({{ $router->id }})">
                                             <i class="bi bi-trash" style="font-size: 0.85rem;"></i>
                                         </button>

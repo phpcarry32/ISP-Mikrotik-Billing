@@ -32,6 +32,10 @@ class PayBridgePaymentController extends Controller
     public function fail(Request $request, string $gateway)
     {
         $msg = $request->input('message', $request->input('error', 'Payment was cancelled or failed.'));
+        $pending = session('paybridge_pending_payment');
+        if (($pending['source'] ?? null) === 'quick_pay') {
+            return redirect()->route('quick.pay')->with('error', $msg);
+        }
         return redirect()->route('filament.portal.pages.pay-bill')
             ->with('error', $msg);
     }
@@ -41,9 +45,14 @@ class PayBridgePaymentController extends Controller
      */
     public function cancel(Request $request, string $gateway)
     {
+        $pending = session('paybridge_pending_payment');
+        if (($pending['source'] ?? null) === 'quick_pay') {
+            return redirect()->route('quick.pay')->with('info', 'পেমেন্ট বাতিল করা হয়েছে।');
+        }
         return redirect()->route('filament.portal.pages.pay-bill')
             ->with('error', 'Payment was cancelled.');
     }
+
 
     /**
      * Generic callback handler for gateways configured with /payment/{gateway}/callback
@@ -226,21 +235,35 @@ class PayBridgePaymentController extends Controller
                         ])
                         ->log("Payment of BDT {$amount} received successfully via " . ucfirst(str_replace('_', ' ', $gateway)) . " for {$customer->customer_name} (ID: {$customer->customer_unique_id}). TrxID: {$trxId}");
 
+                    if (($pending['source'] ?? null) === 'quick_pay') {
+                        return redirect()->route('quick.pay')
+                            ->with('success', "পেমেন্ট সফল হয়েছে! ৳{$amount} গ্রহণ করা হয়েছে (TrxID: {$trxId})। আপনার ইন্টারনেট লাইন সক্রিয় করা হয়েছে।");
+                    }
+
                     return redirect()->route('filament.portal.pages.dashboard')
                         ->with('success', "Payment of BDT {$amount} received successfully via " . ucfirst(str_replace('_', ' ', $gateway)) . ". Your account is active.");
                 }
 
                 if (! $customer) {
                     Log::error("PayBridge: Customer not found for transaction [{$trxId}] on gateway [{$gateway}]");
+                    if (($pending['source'] ?? null) === 'quick_pay') {
+                        return redirect()->route('quick.pay')->with('error', 'পেমেন্ট সম্পন্ন হয়েছে কিন্তু প্রোফাইল পাওয়া যায়নি। রেফারেন্স: ' . $trxId);
+                    }
                     return redirect()->route('filament.portal.pages.pay-bill')
                         ->with('error', 'Payment received, but unable to locate customer profile. Please contact support with Ref: ' . $trxId);
                 }
 
+                if (($pending['source'] ?? null) === 'quick_pay') {
+                    return redirect()->route('quick.pay')->with('error', 'ভুল পেমেন্ট পরিমাণ পাওয়া গেছে।');
+                }
                 return redirect()->route('filament.portal.pages.pay-bill')
                     ->with('error', 'Invalid payment amount received.');
             }
 
             Log::error("PayBridge verification failed for [{$gateway}]: " . ($response['message'] ?? 'Unknown error'));
+            if (($pending['source'] ?? null) === 'quick_pay') {
+                return redirect()->route('quick.pay')->with('error', 'পেমেন্ট ভেরিফিকেশন ব্যর্থ হয়েছে: ' . ($response['message'] ?? 'Unable to verify payment.'));
+            }
             return redirect()->route('filament.portal.pages.pay-bill')
                 ->with('error', 'Payment verification failed: ' . ($response['message'] ?? 'Unable to verify payment.'));
 
@@ -249,8 +272,12 @@ class PayBridgePaymentController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
+            if (($pending['source'] ?? null) === 'quick_pay') {
+                return redirect()->route('quick.pay')->with('error', 'পেমেন্ট প্রসেসিং এরর: ' . $e->getMessage());
+            }
             return redirect()->route('filament.portal.pages.pay-bill')
                 ->with('error', 'Payment processing error: ' . $e->getMessage());
+
         }
     }
 }

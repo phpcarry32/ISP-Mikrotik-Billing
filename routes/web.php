@@ -42,6 +42,7 @@ use App\Livewire\Mikrotik\TrafficMonitor;
 use App\Livewire\Mikrotik\VpnSetup;
 use App\Livewire\Mikrotik\WalledGardenSetup;
 use App\Livewire\MikrotikSync;
+use App\Livewire\RouterDashboard;
 use App\Livewire\NewCustomer;
 use App\Livewire\NotificationListAll;
 use App\Livewire\PackageListSetup;
@@ -135,7 +136,7 @@ Route::middleware([
         ]);
         Route::get('customers/data', [CustomerList::class, 'getData'])->name('customers.data');
         Route::get('customers/{id}/edit', [CustomerList::class, 'edit'])->name('customers.edit');
-        Route::get('customers/{id}', [CustomerList::class, 'show'])->name('customers.show');
+        Route::get('customers/{id}', \App\Livewire\CustomerProfile::class)->name('customers.show');
         Route::patch('customers/{id}', [CustomerList::class, 'update'])->name('customers.update');
         Route::get('customers', CustomerList::class)->name('customers.index');
 
@@ -144,6 +145,7 @@ Route::middleware([
         Route::get('/admin-roles', ManageRole::class)->name('admin-roles');
         Route::get('/support-tickets', ManageTickets::class)->name('admin-tickets');
         Route::get('/mikrotik', MikrotikSync::class)->name('mikrotik-sync');
+        Route::get('/mikrotik/dashboard/{id?}', RouterDashboard::class)->name('mikrotik.dashboard');
 
         // Mikrotik Setup Routes
         Route::prefix('mikrotik-setup')->group(function () {
@@ -181,6 +183,10 @@ Route::middleware([
         Route::get('/site-settings', MainSiteSetup::class)
             ->middleware(DispatchServingFilamentEvent::class)
             ->name('site-settings');
+
+        // Network Operations / OLT Dedicated Workspace
+        Route::prefix('network')->as('network.')->group(base_path('routes/network.php'));
+
 
         // main site content management (deprecate name but keeps route if needed or redirection)
         Route::get('/main-site-setup', function () {
@@ -264,6 +270,14 @@ Route::domain('portal.'.$baseDomain)->group(function () {
     });
 
     // Public payment callback routes (Gateways redirect here, CSRF is disabled for POSTs)
+    Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->name('quick.pay');
+    Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->name('quick.pay.initiate');
+
+    // Diagnostic & Network Control Routes
+    Route::post('/network/kick-session', [\App\Http\Controllers\NetworkDiagnosticController::class, 'kickSession'])->name('network.kick-session');
+    Route::post('/network/ping-customer', [\App\Http\Controllers\NetworkDiagnosticController::class, 'pingCustomer'])->name('network.ping-customer');
+    Route::get('/network/router-health', [\App\Http\Controllers\NetworkDiagnosticController::class, 'routerHealth'])->name('network.router-health');
+
     Route::any('/payment/bkash/callback', [BkashPaymentController::class, 'callback'])->name('payment.bkash.callback');
     Route::any('/payment/nagad/callback', [NagadPaymentController::class, 'callback'])->name('payment.nagad.callback');
     Route::any('/payment/sslcommerz/callback', [SslCommerzPaymentController::class, 'callback'])->name('payment.sslcommerz.callback');
@@ -282,6 +296,13 @@ Route::domain('portal.'.$baseDomain)->group(function () {
 });
 
 // Fallback universal PayBridge routes (for root host or IP redirects)
+Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->name('quick.pay.fallback');
+Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->name('quick.pay.initiate.fallback');
+
+Route::post('/network/kick-session', [\App\Http\Controllers\NetworkDiagnosticController::class, 'kickSession'])->name('network.kick-session.fallback');
+Route::post('/network/ping-customer', [\App\Http\Controllers\NetworkDiagnosticController::class, 'pingCustomer'])->name('network.ping-customer.fallback');
+Route::get('/network/router-health', [\App\Http\Controllers\NetworkDiagnosticController::class, 'routerHealth'])->name('network.router-health.fallback');
+
 Route::any('/payment/{gateway}/callback', [PayBridgePaymentController::class, 'callback'])->name('payment.paybridge.callback.fallback');
 Route::any('/payment/{gateway}/success', [PayBridgePaymentController::class, 'success'])->name('payment.success.fallback');
 Route::any('/payment/{gateway}/fail', [PayBridgePaymentController::class, 'fail'])->name('payment.fail.fallback');

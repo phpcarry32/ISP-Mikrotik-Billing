@@ -80,6 +80,16 @@ class CustomersInfo extends Model
         return $this->hasMany(PaymentSummary::class, 'customer_payment_unique_id', 'customer_unique_id');
     }
 
+    public function oltOnus()
+    {
+        return $this->hasMany(OltOnu::class, 'customer_unique_id', 'customer_unique_id');
+    }
+
+    public function primaryOnu()
+    {
+        return $this->hasOne(OltOnu::class, 'customer_unique_id', 'customer_unique_id')->latestOfMany();
+    }
+
     public function inventoryAssignments()
     {
         return $this->hasMany(\Plugins\InventoryManager\Models\InventoryAssignment::class, 'customer_id');
@@ -104,6 +114,12 @@ class CustomersInfo extends Model
     {
         return $this->belongsTo(OfficialInfo::class, 'customer_unique_id', 'customer_office_unique_id');
     }
+
+    public function officialInfo()
+    {
+        return $this->official();
+    }
+
 
     public function scopeSearch($query, $search)
     {

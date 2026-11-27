@@ -6,9 +6,12 @@ use App\Models\BillingInfo;
 use App\Models\CollectionSummary;
 use App\Models\CustomersInfo;
 use App\Models\HotspotSale;
+use App\Models\IspExpense;
+use App\Models\PackageList;
 use App\Models\Reseller;
 use App\Models\ResellerCommission;
 use App\Models\RouterList;
+use App\Models\SupportTicket;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -168,6 +171,43 @@ class DashboardController extends Controller
         $routers = RouterList::select(['id', 'router_name', 'ip_address', 'action'])->orderBy('router_name')->get();
         $customerStatuses = ['active', 'pending', 'free', 'disable', 'inactive'];
         $knownStatuses = array_sum(array_map(fn ($status) => $statusCounts[$status] ?? 0, $customerStatuses));
+
+        // Expense metrics
+        $thisMonthExpense = IspExpense::whereMonth('expense_date', Carbon::now()->month)
+            ->whereYear('expense_date', Carbon::now()->year)
+            ->sum('amount');
+        $todayExpense = IspExpense::whereDate('expense_date', Carbon::today())->sum('amount');
+
+        // Support tickets metrics
+        $ticketCounts = SupportTicket::selectRaw('status, count(*) as count')
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+        $ticketData = [
+            'total' => array_sum($ticketCounts),
+            'open' => $ticketCounts['open'] ?? 0,
+            'in_progress' => $ticketCounts['in_progress'] ?? 0,
+            'resolved' => $ticketCounts['resolved'] ?? 0,
+        ];
+        $recentTickets = SupportTicket::with('customer:id,customer_unique_id,customer_name')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+
+        // Top packages by customer count
+        $popularPackages = PackageList::select('id', 'package', 'price', 'plan_label', 'speed')
+            ->withCount(['customers' => function ($q) {
+                $q->whereNull('deleted_at')->where('status', '!=', 'inactive');
+            }])
+            ->orderByDesc('customers_count')
+            ->limit(5)
+            ->get();
+
+        $expenseData = [
+            'month' => (float) $thisMonthExpense,
+            'today' => (float) $todayExpense,
+        ];
+
         $dashboardCharts = [
             'months' => array_map(fn ($month) => Carbon::create($currentYear, $month, 1)->translatedFormat('M'), range(1, 12)),
             'currentYear' => $currentYear,
@@ -183,6 +223,6 @@ class DashboardController extends Controller
             'labels' => ['collections' => __('Collections'), 'rent' => __('Monthly rent'), 'advance' => __('Advance'), 'due' => __('Outstanding'), 'customers' => __('customers')],
         ];
 
-        return view('dashboard', compact('results', 'customersData', 'billInformationData', 'systemOverview', 'resellerData', 'recentCollections', 'canViewCollections', 'routers', 'dashboardCharts'));
+        return view('dashboard', compact('results', 'customersData', 'billInformationData', 'systemOverview', 'resellerData', 'recentCollections', 'canViewCollections', 'routers', 'dashboardCharts', 'expenseData', 'ticketData', 'recentTickets', 'popularPackages'));
     }
 }

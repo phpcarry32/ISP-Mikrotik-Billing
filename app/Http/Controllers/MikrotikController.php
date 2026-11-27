@@ -2069,4 +2069,49 @@ class MikrotikController extends Controller
 
         return ['success' => true, 'message' => $msg, 'warnings' => $warnings];
     }
+
+    /**
+     * Kick / Disconnect an active PPPoE secret session to force reconnect.
+     */
+    public function kickPppActiveSession(string $routerName, string $username): array
+    {
+        try {
+            $quotedUser = $this->mtQuote($username);
+            $this->singleWrite($routerName, "/ppp active remove [find name={$quotedUser}]");
+            return ['status' => true, 'message' => "PPPoE session for [{$username}] disconnected/kicked."];
+        } catch (\Throwable $e) {
+            return ['status' => false, 'message' => 'Failed to kick session: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Ping an IP or host directly from Mikrotik router.
+     */
+    public function pingFromRouter(string $routerName, string $address, int $count = 4): array
+    {
+        try {
+            $router = $this->findConnectedRouter($routerName);
+            if (! $router) {
+                return ['status' => false, 'message' => "Router '{$routerName}' not connected."];
+            }
+
+            $quotedAddress = $this->mtQuote($address);
+            $res = $this->singleRead(
+                $routerName,
+                '/ping',
+                "/ping address={$quotedAddress} count={$count}",
+                ['address' => $address, 'count' => (string) $count]
+            );
+
+            return [
+                'status' => true,
+                'target' => $address,
+                'data' => is_array($res) ? $res : [],
+                'raw' => is_string($res) ? $res : null,
+            ];
+        } catch (\Throwable $e) {
+            return ['status' => false, 'message' => 'Ping failed: ' . $e->getMessage()];
+        }
+    }
 }
+

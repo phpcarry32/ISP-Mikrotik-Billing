@@ -436,9 +436,89 @@
                                     </tr>
                                 @endforeach
                             </table>
+
+                            @if(!empty($fields['pppUser']['ppp_user_id']))
+                                <div class="mt-3 p-2 bg-light border rounded-2" x-data="{
+                                    diagLoading: false,
+                                    diagMsg: '',
+                                    diagSuccess: true,
+                                    kickSession() {
+                                        if (!confirm('আপনি কি নিশ্চিত যে এই কাস্টমারের সেশন ডিসকানেক্ট/রিসেট করতে চান?')) return;
+                                        this.diagLoading = true;
+                                        this.diagMsg = 'সেশন রিসেট করা হচ্ছে...';
+                                        fetch('{{ route('network.kick-session.fallback') }}', {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                            },
+                                            body: JSON.stringify({ customer_unique_id: '{{ $fields['customer']['customer_unique_id'] ?? '' }}' })
+                                        })
+                                        .then(r => r.json())
+                                        .then(data => {
+                                            this.diagLoading = false;
+                                            this.diagSuccess = data.status;
+                                            this.diagMsg = data.message;
+                                        })
+                                        .catch(err => {
+                                            this.diagLoading = false;
+                                            this.diagSuccess = false;
+                                            this.diagMsg = 'ত্রুটি ঘটেছে: ' + err;
+                                        });
+                                    },
+                                    pingCustomer() {
+                                        this.diagLoading = true;
+                                        this.diagMsg = 'রাউটার থেকে পিং করা হচ্ছে...';
+                                        fetch('{{ route('network.ping-customer.fallback') }}', {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type': 'application/json',
+                                                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                            },
+                                            body: JSON.stringify({ customer_unique_id: '{{ $fields['customer']['customer_unique_id'] ?? '' }}' })
+                                        })
+                                        .then(r => r.json())
+                                        .then(data => {
+                                            this.diagLoading = false;
+                                            this.diagSuccess = data.status;
+                                            if (data.status) {
+                                                this.diagMsg = 'পিং সফল! হোস্ট সক্রিয় আছে (Target: ' + data.target + ')';
+                                            } else {
+                                                this.diagMsg = data.message;
+                                            }
+                                        })
+                                        .catch(err => {
+                                            this.diagLoading = false;
+                                            this.diagSuccess = false;
+                                            this.diagMsg = 'পিং ব্যর্থ: ' + err;
+                                        });
+                                    }
+                                }">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fw-bold text-xs text-uppercase text-secondary">
+                                            <i class="bi bi-cpu me-1"></i>{{ __('MikroTik Live Control') }}
+                                        </span>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <button type="button" @click="pingCustomer" :disabled="diagLoading" class="btn btn-outline-info btn-xs flex-fill">
+                                            <i class="bi bi-activity me-1"></i> {{ __('Ping Test') }}
+                                        </button>
+                                        <button type="button" @click="kickSession" :disabled="diagLoading" class="btn btn-outline-danger btn-xs flex-fill">
+                                            <i class="bi bi-arrow-repeat me-1"></i> {{ __('Kick / Reset') }}
+                                        </button>
+                                    </div>
+                                    <template x-if="diagMsg">
+                                        <div class="mt-2 p-1 text-xs rounded border" :class="diagSuccess ? 'bg-success-subtle text-success border-success' : 'bg-danger-subtle text-danger border-danger'">
+                                            <i :class="diagSuccess ? 'bi bi-check-circle-fill' : 'bi bi-exclamation-triangle-fill'" class="me-1"></i>
+                                            <span x-text="diagMsg"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            @endif
                         </div>
                     </x-slot>
                 </x-mikrotik.section-form>
+
             </div>
             @endif
             <!-- official Information Section -->

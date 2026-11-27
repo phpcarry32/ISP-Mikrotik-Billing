@@ -33,11 +33,20 @@
     .customer-table-scroll { scrollbar-width: thin; }
     .customer-table-scroll .dt-container { min-width: 0; }
     .customer-table { min-width: 1080px; border-collapse: collapse !important; border-spacing: 0 !important; font-size: 13px; }
-    .customer-table thead th { padding: 13px 12px !important; background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); font-size: 12px; font-weight: 500; text-transform: none; border-bottom: 1px solid var(--bs-border-color) !important; white-space: nowrap; }
-    .customer-table tbody td { padding: 13px 12px !important; vertical-align: middle; border-bottom: 1px solid var(--bs-border-color); }
+    .customer-table thead th { padding: 7px 8px !important; background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); font-size: 12px; font-weight: 500; text-transform: none; border-bottom: 1px solid var(--bs-border-color) !important; white-space: nowrap; }
+    .customer-table tbody td { padding: 6px 8px !important; vertical-align: middle; border-bottom: 1px solid var(--bs-border-color); }
+    // SL (serial) column — tight fixed width
+    .customer-table thead th:first-child,
+    .customer-table tbody td:first-child { width: 36px !important; min-width: 36px !important; max-width: 36px !important; padding: 6px 4px !important; text-align: center !important; }
+    // DataTables select checkbox column
+    .customer-table thead th.dt-type-html,
+    .customer-table tbody td.dt-type-html { padding: 6px 4px !important; }
+    .customer-table th.dt-select,
+    .customer-table td.dt-select { width: 30px !important; min-width: 30px !important; max-width: 30px !important; padding: 6px 4px !important; text-align: center !important; }
+    .customer-table .dt-select-checkbox { transform: scale(0.87); cursor: pointer; }
     .customer-table tbody tr { box-shadow: none; transform: none; }
     .customer-table .dt-empty { padding: 44px 16px !important; text-align: center; color: var(--bs-secondary-color); font-size: 13px; }
-    .customer-table tfoot th { padding: 10px 12px !important; font-size: 12px; font-weight: 500; background: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color); }
+    .customer-table tfoot th { padding: 6px 8px !important; font-size: 12px; font-weight: 500; background: var(--bs-tertiary-bg); border-top: 1px solid var(--bs-border-color); }
     .customer-table:not(.has-customer-records) tfoot { display: none; }
     .customer-table tfoot .grand-totals-row th { background: var(--bs-secondary-bg); }
     .customer-table tfoot .bi { display: none; }

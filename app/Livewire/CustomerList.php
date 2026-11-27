@@ -219,12 +219,14 @@ class CustomerList extends Component
                        '<div class="text-muted" style="font-size: 0.7rem">Ext: '.($row->billing?->auto_disable_month ?? 0).' Mon</div>';
             })
             ->addColumn('action', function ($row) {
-                $enable_btn = '<button onclick="confirmEnableCustomer(\''.encrypt($row->customer_unique_id).'\')" class="btn btn-success"><i class="bi bi-power"></i></button>';
-                $delete_btn = '<button onclick="confirmDeleteCustomer(\''.encrypt($row->customer_unique_id).'\')" class="btn btn-danger"><i class="bi bi-trash"></i></button>';
-                $customers_edit_btn = '<button onclick="Livewire.dispatch(\'open-edit-customer\', { id: \''.encrypt($row->customer_unique_id).'\' })" class="edit btn btn-primary"><i class="bi bi-pencil-square"></i></button>';
-                $bill_edit_btn = '<button onclick="Livewire.dispatch(\'open-bill-modal\', { id: \''.encrypt($row->customer_unique_id).'\' })" class="bill btn btn-info"><i class="bi bi-journal-arrow-up"></i></button>';
+                $encId = encrypt($row->customer_unique_id);
+                $profile_btn   = '<a href="'.route('customers.show', $encId).'" class="btn btn-sm btn-outline-primary" title="Profile"><i class="bi bi-person-lines-fill"></i></a>';
+                $enable_btn    = '<button onclick="confirmEnableCustomer(\''.$encId.'\')" class="btn btn-sm btn-success" title="Enable"><i class="bi bi-power"></i></button>';
+                $delete_btn    = '<button onclick="confirmDeleteCustomer(\''.$encId.'\')" class="btn btn-sm btn-danger" title="Delete" data-id="'.$encId.'"><i class="bi bi-trash"></i></button>';
+                $customers_edit_btn = '<button onclick="Livewire.dispatch(\'open-edit-customer\', { id: \''.$encId.'\' })" class="edit btn btn-sm btn-primary" title="Edit"><i class="bi bi-pencil-square"></i></button>';
+                $bill_edit_btn = '<button onclick="Livewire.dispatch(\'open-bill-modal\', { id: \''.$encId.'\' })" class="bill btn btn-sm btn-info" title="Update Bill"><i class="bi bi-journal-arrow-up"></i></button>';
 
-                $btns = '<div class="action-btns d-flex justify-content-center">';
+                $btns = '<div class="action-btns d-flex justify-content-center gap-1">'.$profile_btn;
 
                 if ($row->status === 'pending') {
                     if (hasAccess(['Super Admin'], ['edit-customer', 'enable-pending-customer', 'delete-customer'])) {
@@ -265,7 +267,7 @@ class CustomerList extends Component
                 }
 
                 if ($row->pppUser && !empty($row->pppUser->router_name) && hasAccess(['Super Admin'], ['push-customers'])) {
-                    $push_btn = '<button onclick="confirmPushCustomer(\''.encrypt($row->customer_unique_id).'\')" class="btn btn-warning text-white ms-1" title="Push to MikroTik"><i class="bi bi-cloud-arrow-up"></i></button>';
+                    $push_btn = '<button onclick="confirmPushCustomer(\''.$encId.'\')" class="btn btn-sm btn-warning text-white" title="Push to MikroTik"><i class="bi bi-cloud-arrow-up"></i></button>';
                     $btns .= $push_btn;
                 }
 

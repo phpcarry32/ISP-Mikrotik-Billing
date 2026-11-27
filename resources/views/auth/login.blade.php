@@ -1,73 +1,73 @@
 <x-guest-layout>
-    <div class="container">
-        <div class="box box__sm">
-            <div class="box__mobile box__image-container">
-                {{-- Mobile --}}
-                <div class="mobile-view">
-                    <x-application-logo class="login-application-brand" />
-                </div>
-            </div>
+    <main class="login-box">
+        {{-- Logo --}}
+        <div class="login-logo">
+            <x-application-logo class="isp-auth-logo" />
+        </div>
 
-            <div class="box__left box__image-container">
-                {{-- Desktop --}}
-                <div class="desktop-view">
-                    <x-application-logo class="login-application-brand" />
-                </div>
-            </div>
+        <div class="card">
+            <div class="card-body login-card-body">
+                <p class="login-box-msg">{{ __('Sign in to start your session') }}</p>
 
-            <div class="box__right">
-                <form class="form" method="POST" action="{{ route('login') }}">
+                <x-validation-errors class="alert alert-danger mb-3" />
+
+                <form action="{{ route('login') }}" method="POST">
                     @csrf
-                    <h2 class="form__title">Sign in</h2>
-                    <x-validation-errors class="mb-4" />
 
-                    <div class="input-group">
-                        <input id="email" type="email" name="email" value="{{ old('email') }}"
-                            class="form-control" required autocomplete="username" placeholder="E-mail / User Name">
-                        <span class="icon">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor"
-                                class="bi bi-person-bounding-box" viewBox="0 0 16 16">
-                                <path
-                                    d="M1.5 1a.5.5 0 0 0-.5.5v3a.5.5 0 0 1-1 0v-3A1.5 1.5 0 0 1 1.5 0h3a.5.5 0 0 1 0 1zM11 .5a.5.5 0 0 1 .5-.5h3A1.5 1.5 0 0 1 16 1.5v3a.5.5 0 0 1-1 0v-3a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 1-.5-.5M.5 11a.5.5 0 0 1 .5.5v3a.5.5 0 0 0 .5.5h3a.5.5 0 0 1 0 1h-3A1.5 1.5 0 0 1 0 14.5v-3a.5.5 0 0 1 .5-.5m15 0a.5.5 0 0 1 .5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a.5.5 0 0 1 0-1h3a.5.5 0 0 0 .5-.5v-3a.5.5 0 0 1 .5-.5" />
-                                <path d="M3 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm8-9a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
-                            </svg>
-                        </span>
-                    </div>
-                    <div class="input-group">
-                        <input t id="password" type="password" name="password" placeholder="Password" required
-                            autocomplete="current-password">
-                        <span class="icon">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor"
-                                class="bi bi-key" viewBox="0 0 16 16">
-                                <path
-                                    d="M0 8a4 4 0 0 1 7.465-2H14a.5.5 0 0 1 .354.146l1.5 1.5a.5.5 0 0 1 0 .708l-1.5 1.5a.5.5 0 0 1-.708 0L13 9.207l-.646.647a.5.5 0 0 1-.708 0L11 9.207l-.646.647a.5.5 0 0 1-.708 0L9 9.207l-.646.647A.5.5 0 0 1 8 10h-.535A4 4 0 0 1 0 8m4-3a3 3 0 1 0 2.712 4.285A.5.5 0 0 1 7.163 9h.63l.853-.854a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.793-.793-1-1h-6.63a.5.5 0 0 1-.451-.285A3 3 0 0 0 4 5" />
-                                <path d="M4 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0" />
-                            </svg>
-                        </span>
+                    <label class="visually-hidden" for="loginEmail">{{ __('Email / Username') }}</label>
+                    <div class="input-group mb-3">
+                        <input id="loginEmail" type="email" name="email" value="{{ old('email') }}"
+                            class="form-control" placeholder="{{ __('Email / Username') }}"
+                            required autocomplete="username" autofocus />
+                        <div class="input-group-text">
+                            <span class="bi bi-person"></span>
+                        </div>
                     </div>
 
-                    <label class="checkbox-group">
-                        <input type="checkbox" id="remember_me" name="remember">
-                        {{ __('Remember me') }}
-                    </label>
-                    @if (Route::has('password.request'))
-                        <p class="form__text">
-                            <a wire:navigate.hover wire:current="active" class="form__link"
-                                href="{{ route('password.request') }}">{{ __('Forgot your password?') }}</a>
-                        </p>
-                    @endif
-                    <button type="submit" class="form__button">Sign In</button>
-                    @if (Route::has('register'))
-                        <p class="form__text">
-                            Don't have an account?
-                            <label for="toggle" class="form__text">
-                                <a wire:navigate.hover wire:current="active" class="form__link"
-                                    href="{{ route('register') }}">Sign up!</a>
-                            </label>
-                        </p>
-                    @endif
+                    <label class="visually-hidden" for="loginPassword">{{ __('Password') }}</label>
+                    <div class="input-group mb-3">
+                        <input id="loginPassword" type="password" name="password"
+                            class="form-control" placeholder="{{ __('Password') }}"
+                            required autocomplete="current-password" />
+                        <div class="input-group-text">
+                            <span class="bi bi-lock-fill"></span>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-8">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="rememberMe" name="remember" />
+                                <label class="form-check-label" for="rememberMe">{{ __('Remember Me') }}</label>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary">{{ __('Sign In') }}</button>
+                            </div>
+                        </div>
+                    </div>
                 </form>
+
+                @if (Route::has('password.request'))
+                    <p class="mb-1 mt-2 text-center">
+                        <a wire:navigate.hover href="{{ route('password.request') }}">{{ __('Forgot your password?') }}</a>
+                    </p>
+                @endif
+
+                @if (Route::has('register'))
+                    <p class="mb-0 text-center">
+                        <a wire:navigate.hover href="{{ route('register') }}">{{ __("Don't have an account? Register") }}</a>
+                    </p>
+                @endif
+
+                <div class="border-top pt-3 mt-3 text-center">
+                    <a href="{{ route('quick.pay.fallback') }}" class="btn btn-outline-success btn-sm w-100 fw-bold">
+                        <i class="bi bi-wallet2 me-1"></i> {{ __('অনলাইন বিল পরিশোধ (Quick Pay)') }}
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
+
+    </main>
 </x-guest-layout>

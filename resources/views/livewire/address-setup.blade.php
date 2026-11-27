@@ -1,165 +1,168 @@
-<div class="px-md-4 zoom-in">
-    <x-slot name="header">
-        <h2 class="h4 font-weight-bold text-dark mb-0">
-            <i class="bi bi-geo-alt me-2 text-success"></i>{{ __('Address Setup') }}
-        </h2>
-    </x-slot>
-
+<div class="container-fluid px-3 py-2">
     <div class="row g-3">
         <!-- Edit / Create Form Panel -->
         <div class="col-lg-4 col-md-12">
-            <x-mikrotik.section-form>
-                <x-slot name="title">
-                    <span class="text-success fw-bold">
+            <div class="card card-outline card-success">
+                <div class="card-header py-2">
+                    <h3 class="card-title text-success fw-bold fs-6 mb-0 d-flex align-items-center">
                         <i class="bi bi-pencil-square me-2"></i>{{ $addressFieldId ? __('Edit Field') : __('Create Field') }}
-                    </span>
-                </x-slot>
-                <x-slot name="aside">
+                    </h3>
+                </div>
+                <div class="card-body p-3">
                     @if(auth()->user()->can('address-setup-create') || $addressFieldId)
                         <form wire:submit.prevent="submit" x-data="{ input_type: @entangle('input_type') }">
-                            <div class="mb-3">
-                                <x-mikrotik.form-group
-                                    column="col-12"
-                                    label="{{ __('Label Name') }}"
-                                    name="label"
-                                    type="text"
-                                    placeholder="{{ __('Enter label name (eg. Area, Road)') }}"
-                                />
-                            </div>
-
-                            <div class="mb-3 bg-light p-3 rounded-3 border">
-                                <div class="form-check mb-2">
-                                    <input type="checkbox" id="required" class="form-check-input" wire:model="required">
-                                    <label for="required" class="form-check-label fw-semibold text-dark">
-                                        {{ __('Required Field') }} <span class="text-danger">*</span>
+                            <!-- Field Label & Required Flag -->
+                            <div class="row g-2 mb-2">
+                                <div class="col-8">
+                                    <label for="label" class="form-label small fw-semibold text-dark mb-1">
+                                        {{ __('Label Name') }} <span class="text-danger">*</span>
                                     </label>
+                                    <input type="text" id="label" name="label" wire:model="label"
+                                           class="form-control form-control-sm @error('label') is-invalid @enderror"
+                                           placeholder="{{ __('e.g. Area, Road') }}">
+                                    <x-error name="label" />
                                 </div>
-                                <div class="form-check mb-2">
-                                    <input type="checkbox" id="print_preview" class="form-check-input" wire:model="print_preview">
-                                    <label for="print_preview" class="form-check-label text-muted small">
-                                        {{ __('Preview in receipt') }}
-                                    </label>
-                                </div>
-                                <div class="form-check">
-                                    <input type="checkbox" id="complain_preview" class="form-check-input" wire:model="complain_preview">
-                                    <label for="complain_preview" class="form-check-label text-muted small">
-                                        {{ __('Preview in Complain List') }}
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div class="mb-3 bg-light p-3 rounded-3 border">
-                                <x-mikrotik.form-group
-                                    x-model="input_type"
-                                    column="col-12 mb-2"
-                                    label="{{ __('Field Input Type') }}"
-                                    type="dropdownKey"
-                                    name="input_type"
-                                    placeholder="{{ __('Select Type') }}"
-                                    :options="['dropdown' => __('Dropdown / List'), 'text' => __('Input Text (Single Line)'), 'textarea' => __('Input Box (Multi Line)')]"
-                                />
-
-                                <!-- Dropdown options manager -->
-                                <div class="mt-3" x-show="input_type === 'dropdown'" x-cloak>
-                                    <label for="dropdown_input" class="form-label fw-semibold text-dark mb-1" style="font-size: 0.85rem;">
-                                        {{ __('List Options') }}
-                                        <small class="text-muted fw-normal ms-1">({{ __('Edit updates on Save') }})</small>
-                                    </label>
-                                    <div class="input-group input-group-sm mb-2 shadow-sm">
-                                        <input type="text" wire:model.defer="dropdown_input" wire:keydown.enter.prevent="addTypeToList" id="dropdown_input" class="form-control" placeholder="{{ __('Add option item (eg. Dhanmondi)') }}">
-                                        <button type="button" class="btn btn-success" wire:click="addTypeToList">
-                                            <i class="bi bi-plus-lg"></i>
-                                        </button>
+                                <div class="col-4">
+                                    <label class="form-label small fw-semibold text-dark mb-1 d-block">{{ __('Required') }}</label>
+                                    <div class="form-check form-switch pt-1">
+                                        <input type="checkbox" id="required" class="form-check-input" wire:model="required" style="cursor: pointer;">
+                                        <label for="required" class="form-check-label small text-muted">{{ __('Yes') }}</label>
                                     </div>
-                                    <x-input-error for='dropdown_input' />
-
-                                    <!-- Added options list -->
-                                    @if (!empty($dropdown_list))
-                                        <div class="d-flex flex-column gap-1 mt-2" style="max-height: 250px; overflow-y: auto;">
-                                            @foreach ($dropdown_list as $index => $type)
-                                                @php
-                                                    $origName = array_search($type, $renamedOptions);
-                                                    $isRenamed = ($origName !== false);
-                                                @endphp
-
-                                                @if ($editingOptionIndex === $index)
-                                                    <!-- Inline Option Edit Input -->
-                                                    <div class="d-flex align-items-center gap-1 p-1 bg-white border border-success rounded-3 shadow-sm w-100 my-1" wire:key="opt-edit-{{ $index }}">
-                                                        <input type="text"
-                                                               wire:model.defer="editingOptionValue"
-                                                               wire:keydown.enter.prevent="saveEditOption"
-                                                               wire:keydown.escape="cancelEditOption"
-                                                               class="form-control form-control-sm border-0 py-1"
-                                                               style="font-size: 0.82rem;"
-                                                               placeholder="{{ __('Correct spelling...') }}"
-                                                               autofocus>
-                                                        <button type="button" class="btn btn-sm btn-success px-2 py-1" wire:click="saveEditOption" title="{{ __('Confirm new name in list') }}">
-                                                            <i class="bi bi-check-lg"></i>
-                                                        </button>
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1" wire:click="cancelEditOption" title="{{ __('Cancel') }}">
-                                                            <i class="bi bi-x-lg"></i>
-                                                        </button>
-                                                    </div>
-                                                @else
-                                                    <!-- Option Item Card -->
-                                                    <div class="d-flex align-items-center justify-content-between p-1 px-2 rounded-2 border bg-white shadow-xs" wire:key="opt-item-{{ $index }}-{{ $type }}" style="font-size: 0.82rem;">
-                                                        <div class="d-flex align-items-center gap-2 text-truncate me-2">
-                                                            <i class="bi bi-geo-alt-fill text-success" style="font-size: 0.75rem;"></i>
-                                                            <span class="fw-semibold text-dark text-truncate">{{ $type }}</span>
-
-                                                            @if ($isRenamed)
-                                                                <span class="badge bg-warning-subtle text-dark border rounded-pill px-2" style="font-size: 0.65rem;" title="{{ __('Previous name:') }} {{ $origName }}">
-                                                                    <i class="bi bi-clock-history me-1"></i>{{ __('Renamed (Pending Save)') }}
-                                                                </span>
-                                                            @elseif ($addressFieldId)
-                                                                @php $countInUse = $this->countTypeInUse($type); @endphp
-                                                                @if ($countInUse > 0)
-                                                                    <span class="badge bg-success-subtle text-success border rounded-pill px-2" style="font-size: 0.68rem;" title="{{ $countInUse }} {{ __('customers currently use this address') }}">
-                                                                        <i class="bi bi-people me-1"></i>{{ $countInUse }}
-                                                                    </span>
-                                                                @endif
-                                                            @endif
-                                                        </div>
-                                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                                            <button type="button" class="btn btn-xs btn-outline-primary p-1" style="font-size: 0.72rem; line-height: 1;" wire:click="startEditOption({{ $index }})" title="{{ __('Edit spelling') }}">
-                                                                <i class="bi bi-pencil-fill"></i>
-                                                            </button>
-                                                            <button type="button" class="btn btn-xs btn-outline-danger p-1" style="font-size: 0.72rem; line-height: 1;" wire:click="removeTypeFromList({{ $index }})" title="{{ __('Delete or Migrate') }}">
-                                                                <i class="bi bi-trash"></i>
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                @endif
-                                            @endforeach
-                                        </div>
-                                    @endif
-
-                                    <!-- Staged Merges Notice -->
-                                    @if (!empty($mergedOptions))
-                                        <div class="mt-2">
-                                            @foreach ($mergedOptions as $fromOpt => $toOpt)
-                                                <div class="alert alert-warning py-1 px-2 small mb-1 border-0 d-flex justify-content-between align-items-center rounded-2">
-                                                    <span>
-                                                        <i class="bi bi-arrow-right-short me-1"></i><strong>"{{ $fromOpt }}"</strong> {{ __('will merge into') }} <strong>"{{ $toOpt }}"</strong>
-                                                    </span>
-                                                    <span class="badge bg-warning text-dark">{{ __('Pending Save') }}</span>
-                                                </div>
-                                            @endforeach
-                                        </div>
-                                    @endif
-
-                                    <x-input-error for='dropdown_list' />
                                 </div>
+                            </div>
+
+                            <!-- Colorful Options Bar: Previews Toggle Pills -->
+                            <div class="d-flex flex-wrap gap-2 mb-2 p-2 bg-body-tertiary rounded-2 border">
+                                <div class="form-check mb-0">
+                                    <input type="checkbox" id="print_preview" class="form-check-input" wire:model="print_preview">
+                                    <label for="print_preview" class="form-check-label small text-dark d-flex align-items-center">
+                                        <i class="bi bi-printer text-success me-1"></i>{{ __('Receipt') }}
+                                    </label>
+                                </div>
+                                <div class="form-check mb-0 ms-2">
+                                    <input type="checkbox" id="complain_preview" class="form-check-input" wire:model="complain_preview">
+                                    <label for="complain_preview" class="form-check-label small text-dark d-flex align-items-center">
+                                        <i class="bi bi-exclamation-triangle text-warning me-1"></i>{{ __('Complain') }}
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Input Type Selector -->
+                            <div class="mb-2">
+                                <label for="input_type" class="form-label small fw-semibold text-dark mb-1">
+                                    {{ __('Field Type') }}
+                                </label>
+                                <select id="input_type" class="form-select form-select-sm" wire:model="input_type" x-model="input_type">
+                                    <option value="">{{ __('Select Type') }}</option>
+                                    <option value="dropdown">{{ __('Dropdown / List') }}</option>
+                                    <option value="text">{{ __('Input Text (Single Line)') }}</option>
+                                    <option value="textarea">{{ __('Input Box (Multi Line)') }}</option>
+                                </select>
+                                <x-error name="input_type" />
+                            </div>
+
+                            <!-- Dropdown options manager -->
+                            <div class="mb-2 p-2 bg-light rounded-2 border" x-show="input_type === 'dropdown'" x-cloak>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="dropdown_input" class="form-label small fw-semibold text-dark mb-0">
+                                        <i class="bi bi-list-check text-info me-1"></i>{{ __('List Options') }}
+                                    </label>
+                                    <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.65rem;">{{ __('Enter to add') }}</span>
+                                </div>
+                                <div class="input-group input-group-sm mb-2">
+                                    <input type="text" wire:model.defer="dropdown_input" wire:keydown.enter.prevent="addTypeToList" id="dropdown_input" class="form-control" placeholder="{{ __('Add option (e.g. Dhanmondi)') }}">
+                                    <button type="button" class="btn btn-sm btn-success" wire:click="addTypeToList">
+                                        <i class="bi bi-plus-lg"></i>
+                                    </button>
+                                </div>
+                                <x-input-error for="dropdown_input" />
+
+                                <!-- Added options list -->
+                                @if (!empty($dropdown_list))
+                                    <div class="d-flex flex-column gap-1" style="max-height: 200px; overflow-y: auto;">
+                                        @foreach ($dropdown_list as $index => $type)
+                                            @php
+                                                $origName = array_search($type, $renamedOptions);
+                                                $isRenamed = ($origName !== false);
+                                            @endphp
+
+                                            @if ($editingOptionIndex === $index)
+                                                <!-- Inline Option Edit Input -->
+                                                <div class="d-flex align-items-center gap-1 p-1 bg-white border border-success rounded-2 shadow-sm w-100 my-1" wire:key="opt-edit-{{ $index }}">
+                                                    <input type="text"
+                                                           wire:model.defer="editingOptionValue"
+                                                           wire:keydown.enter.prevent="saveEditOption"
+                                                           wire:keydown.escape="cancelEditOption"
+                                                           class="form-control form-control-sm border-0 py-0"
+                                                           style="font-size: 0.8rem;"
+                                                           placeholder="{{ __('Correct spelling...') }}"
+                                                           autofocus>
+                                                    <button type="button" class="btn btn-xs btn-success px-2 py-0" wire:click="saveEditOption" title="{{ __('Confirm') }}">
+                                                        <i class="bi bi-check-lg"></i>
+                                                    </button>
+                                                    <button type="button" class="btn btn-xs btn-outline-secondary px-2 py-0" wire:click="cancelEditOption" title="{{ __('Cancel') }}">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </div>
+                                            @else
+                                                <!-- Option Item Card -->
+                                                <div class="d-flex align-items-center justify-content-between p-1 px-2 rounded-2 border bg-white shadow-xs" wire:key="opt-item-{{ $index }}-{{ $type }}" style="font-size: 0.8rem;">
+                                                    <div class="d-flex align-items-center gap-1 text-truncate me-2">
+                                                        <i class="bi bi-geo-alt-fill text-success" style="font-size: 0.72rem;"></i>
+                                                        <span class="fw-semibold text-dark text-truncate">{{ $type }}</span>
+
+                                                        @if ($isRenamed)
+                                                            <span class="badge bg-warning-subtle text-dark border rounded-pill px-1" style="font-size: 0.62rem;" title="{{ __('Previous:') }} {{ $origName }}">
+                                                                <i class="bi bi-clock-history me-1"></i>{{ __('Renamed') }}
+                                                            </span>
+                                                        @elseif ($addressFieldId)
+                                                            @php $countInUse = $this->countTypeInUse($type); @endphp
+                                                            @if ($countInUse > 0)
+                                                                <span class="badge bg-success-subtle text-success border rounded-pill px-1.5" style="font-size: 0.65rem;" title="{{ $countInUse }} {{ __('customers') }}">
+                                                                    <i class="bi bi-people me-1"></i>{{ $countInUse }}
+                                                                </span>
+                                                            @endif
+                                                        @endif
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                                        <button type="button" class="btn btn-xs btn-outline-primary p-0 px-1" style="font-size: 0.7rem; line-height: 1.2;" wire:click="startEditOption({{ $index }})" title="{{ __('Edit') }}">
+                                                            <i class="bi bi-pencil-fill"></i>
+                                                        </button>
+                                                        <button type="button" class="btn btn-xs btn-outline-danger p-0 px-1" style="font-size: 0.7rem; line-height: 1.2;" wire:click="removeTypeFromList({{ $index }})" title="{{ __('Delete') }}">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <!-- Staged Merges Notice -->
+                                @if (!empty($mergedOptions))
+                                    <div class="mt-2">
+                                        @foreach ($mergedOptions as $fromOpt => $toOpt)
+                                            <div class="alert alert-warning py-1 px-2 small mb-1 border-0 d-flex justify-content-between align-items-center rounded-2" style="font-size: 0.75rem;">
+                                                <span>
+                                                    <i class="bi bi-arrow-right-short me-1"></i><strong>"{{ $fromOpt }}"</strong> &rarr; <strong>"{{ $toOpt }}"</strong>
+                                                </span>
+                                                <span class="badge bg-warning text-dark">{{ __('Pending') }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <x-input-error for='dropdown_list' />
                             </div>
 
                             <div class="d-flex justify-content-end gap-2 pt-2 border-top">
                                 @if($addressFieldId)
-                                    <button type="button" class="btn btn-sm btn-outline-secondary px-3" style="border-radius: 6px;" wire:click="cancelEdit">
+                                    <button type="button" class="btn btn-xs btn-outline-secondary px-3 py-1" wire:click="cancelEdit">
                                         {{ __('Cancel') }}
                                     </button>
                                 @endif
-                                <button type="submit" class="btn btn-sm btn-success px-4" style="border-radius: 6px;">
-                                    <i class="bi bi-save me-1"></i>{{ __('Save') }}
+                                <button type="submit" class="btn btn-xs btn-success px-3 py-1 fw-semibold">
+                                    <i class="bi bi-check2-circle me-1"></i>{{ __('Save') }}
                                 </button>
                             </div>
                         </form>
@@ -169,119 +172,123 @@
                             {{ __('You do not have permission to manage Address Setup.') }}
                         </div>
                     @endif
-                </x-slot>
-            </x-mikrotik.section-form>
+                </div>
+            </div>
         </div>
 
         <!-- Address Fields List & Sort Panel -->
         <div class="col-lg-5 col-md-12">
-            <x-mikrotik.section-form>
-                <x-slot name="title">
-                    <span class="text-success fw-bold"><i class="bi bi-list-stars me-2"></i>{{ __('Address Fields & Preview') }}</span>
-                </x-slot>
-                <x-slot name="aside">
-                    <div class="p-1">
-                        @if (!empty($addressFields))
-                            <ul wire:sortable="updateSortOrderAddress" id="sortable-list" class="list-group mb-3 gap-2">
-                                @foreach ($addressFields as $field)
-                                    <li wire:sortable.item="{{ $field['id'] }}" wire:key="field-{{ $field['id'] }}" class="list-group-item border rounded-3 p-3 shadow-sm" style="background: #fafafa;">
-                                        <div class="row align-items-center g-2">
-                                            <!-- Field Drag Handle & Label -->
-                                            <div class="col-md-5 d-flex align-items-center gap-2">
-                                                <i wire:sortable.handle class="bi bi-grid-3x2-gap text-muted" style="cursor: move;"></i>
-                                                <span class="fw-bold text-dark">{{ $field['label'] }}</span>
-                                                @if ($field['required'] == 1)
-                                                    <span class="text-danger">*</span>
-                                                @endif
-                                            </div>
-                                            <!-- Preview element -->
-                                            <div class="col-md-4">
-                                                @if ($field['input_type'] == 'dropdown')
-                                                    <select class="form-select form-select-sm" disabled style="background-color: #fff;">
-                                                        @foreach ((json_decode($field['dropdown_list'], true) ?: []) as $type)
-                                                            <option value="{{ $type }}">{{ $type }}</option>
-                                                        @endforeach
-                                                    </select>
-                                                @else
-                                                    <input type="text" class="form-control form-control-sm" placeholder="{{ __($field['input_type']) }}" disabled style="background-color: #fff;">
-                                                @endif
-                                            </div>
-                                            <!-- Action controls -->
-                                            <div class="col-md-3 text-end d-flex justify-content-end gap-1">
-                                                <button type="button" class="btn btn-xs btn-outline-info p-1" style="border-radius: 4px;" wire:click="openBatchModal('{{ $field['label'] }}')" title="{{ __('Fix / Replace in Customers') }}">
-                                                    <i class="bi bi-tools"></i>
-                                                </button>
-
-                                                @can('address-setup-edit')
-                                                    <button type="button" class="btn btn-xs btn-outline-success p-1" style="border-radius: 4px;" wire:click="edit({{ $field['id'] }})" title="{{ __('Edit') }}">
-                                                        <i class="bi bi-pencil-square"></i>
-                                                    </button>
-                                                @endcan
-
-                                                @can('address-setup-delete')
-                                                    <button type="button" class="btn btn-xs btn-outline-danger p-1" style="border-radius: 4px;" wire:click="delete({{ $field['id'] }})" title="{{ __('Delete') }}">
-                                                        <i class="bi bi-trash"></i>
-                                                    </button>
-                                                @endcan
-
-                                                @if ($field['print_preview'] == 1)
-                                                    <span class="badge bg-light text-success border d-inline-flex align-items-center p-1" title="{{ __('Prints in receipt') }}">
-                                                        <i class="bi bi-printer"></i>
-                                                    </span>
-                                                @endif
-                                                @if ($field['complain_preview'] == 1)
-                                                    <span class="badge bg-light text-primary border d-inline-flex align-items-center p-1" title="{{ __('Shows in complain') }}">
-                                                        <i class="bi bi-exclamation-triangle"></i>
-                                                    </span>
-                                                @endif
-                                            </div>
+            <div class="card card-outline card-primary">
+                <div class="card-header py-2">
+                    <h3 class="card-title text-primary fw-bold fs-6 mb-0 d-flex align-items-center">
+                        <i class="bi bi-list-stars me-2"></i>{{ __('Address Fields & Preview') }}
+                    </h3>
+                </div>
+                <div class="card-body p-3">
+                    @if (!empty($addressFields))
+                        <ul wire:sortable="updateSortOrderAddress" id="sortable-list" class="list-group mb-2 gap-1.5">
+                            @foreach ($addressFields as $field)
+                                <li wire:sortable.item="{{ $field['id'] }}" wire:key="field-{{ $field['id'] }}" class="list-group-item border rounded-2 p-1.5 px-2 shadow-xs bg-body-tertiary">
+                                    <div class="row align-items-center g-2">
+                                        <!-- Field Drag Handle & Label -->
+                                        <div class="col-md-5 d-flex align-items-center gap-1.5">
+                                            <i wire:sortable.handle class="bi bi-grid-3x2-gap text-muted" style="cursor: move; font-size: 0.85rem;"></i>
+                                            <span class="fw-semibold text-dark small">{{ $field['label'] }}</span>
+                                            @if ($field['required'] == 1)
+                                                <span class="text-danger small">*</span>
+                                            @endif
                                         </div>
-                                    </li>
-                                @endforeach
-                            </ul>
-                            <!-- Save Button -->
-                            <button type="button" class="btn btn-sm btn-success px-4" style="border-radius: 6px;" wire:click="saveSortOrderAddress">
-                                <i class="bi bi-save me-1"></i>{{ __('Save Fields Order') }}
+                                        <!-- Preview element -->
+                                        <div class="col-md-4">
+                                            @if ($field['input_type'] == 'dropdown')
+                                                <select class="form-select form-select-sm py-0" disabled style="font-size: 0.78rem; background-color: var(--bs-body-bg);">
+                                                    @foreach ((json_decode($field['dropdown_list'], true) ?: []) as $type)
+                                                        <option value="{{ $type }}">{{ $type }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @else
+                                                <input type="text" class="form-control form-control-sm py-0" placeholder="{{ __($field['input_type']) }}" disabled style="font-size: 0.78rem; background-color: var(--bs-body-bg);">
+                                            @endif
+                                        </div>
+                                        <!-- Action controls -->
+                                        <div class="col-md-3 text-end d-flex justify-content-end align-items-center gap-1">
+                                            <button type="button" class="btn btn-xs btn-outline-info p-0 px-1" style="border-radius: 4px; font-size: 0.75rem;" wire:click="openBatchModal('{{ $field['label'] }}')" title="{{ __('Fix / Replace in Customers') }}">
+                                                <i class="bi bi-tools"></i>
+                                            </button>
+
+                                            @can('address-setup-edit')
+                                                <button type="button" class="btn btn-xs btn-outline-success p-0 px-1" style="border-radius: 4px; font-size: 0.75rem;" wire:click="edit({{ $field['id'] }})" title="{{ __('Edit') }}">
+                                                    <i class="bi bi-pencil-square"></i>
+                                                </button>
+                                            @endcan
+
+                                            @can('address-setup-delete')
+                                                <button type="button" class="btn btn-xs btn-outline-danger p-0 px-1" style="border-radius: 4px; font-size: 0.75rem;" wire:click="delete({{ $field['id'] }})" title="{{ __('Delete') }}">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            @endcan
+
+                                            @if ($field['print_preview'] == 1)
+                                                <span class="badge bg-success-subtle text-success border px-1 py-0.5" style="font-size: 0.65rem;" title="{{ __('Prints in receipt') }}">
+                                                    <i class="bi bi-printer"></i>
+                                                </span>
+                                            @endif
+                                            @if ($field['complain_preview'] == 1)
+                                                <span class="badge bg-warning-subtle text-warning border px-1 py-0.5" style="font-size: 0.65rem;" title="{{ __('Shows in complain') }}">
+                                                    <i class="bi bi-exclamation-triangle"></i>
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <!-- Save Button -->
+                        <div class="text-end">
+                            <button type="button" class="btn btn-xs btn-primary px-3 py-1 fw-semibold" wire:click="saveSortOrderAddress">
+                                <i class="bi bi-save me-1"></i>{{ __('Save Order') }}
                             </button>
-                        @else
-                            <div class="text-center text-muted py-4">
-                                <i class="bi bi-geo fs-2 d-block mb-2"></i>
-                                {{ __('No address fields available. Create one to begin.') }}
-                            </div>
-                        @endif
-                    </div>
-                </x-slot>
-            </x-mikrotik.section-form>
+                        </div>
+                    @else
+                        <div class="text-center text-muted py-4">
+                            <i class="bi bi-geo fs-2 d-block mb-2"></i>
+                            {{ __('No address fields available. Create one to begin.') }}
+                        </div>
+                    @endif
+                </div>
+            </div>
         </div>
 
         <!-- Receipt Layout Sorting Panel -->
         <div class="col-lg-3 col-md-12">
-            <x-mikrotik.section-form>
-                <x-slot name="title">
-                    <span class="text-success fw-bold"><i class="bi bi-receipt me-2"></i>{{ __('Receipt Section') }}</span>
-                </x-slot>
-                <x-slot name="aside">
-                    <div class="p-1">
-                        <div class="text-muted small mb-2"><i class="bi bi-info-circle me-1"></i>{{ __('Drag fields to order how they print on receipt:') }}</div>
-                        @if (!empty($receiptOrders))
-                            <div wire:sortable="updateSortOrderReceipt" class="d-flex flex-column gap-2 mb-3">
-                                @foreach ($receiptOrders as $field)
-                                    <div wire:sortable.item="{{ $field['id'] }}" wire:key="field-{{ $field['id'] }}" class="d-flex align-items-center gap-2 border rounded-3 p-2 bg-light shadow-xs" style="cursor: move;">
-                                        <i wire:sortable.handle class="bi bi-grid-3x2-gap text-muted"></i>
-                                        <span class="small fw-semibold text-dark">{{ $field['label'] }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                            <!-- Save Button -->
-                            <button type="button" class="btn btn-sm btn-success w-100" style="border-radius: 6px;" wire:click="saveSortOrderReceipt">
+            <div class="card card-outline card-info">
+                <div class="card-header py-2">
+                    <h3 class="card-title text-info fw-bold fs-6 mb-0 d-flex align-items-center">
+                        <i class="bi bi-receipt me-2"></i>{{ __('Receipt Section') }}
+                    </h3>
+                </div>
+                <div class="card-body p-3">
+                    <div class="text-muted small mb-2" style="font-size: 0.78rem;"><i class="bi bi-info-circle me-1"></i>{{ __('Drag fields to order how they print on receipt:') }}</div>
+                    @if (!empty($receiptOrders))
+                        <div wire:sortable="updateSortOrderReceipt" class="d-flex flex-column gap-1.5 mb-3">
+                            @foreach ($receiptOrders as $field)
+                                <div wire:sortable.item="{{ $field['id'] }}" wire:key="field-{{ $field['id'] }}" class="d-flex align-items-center gap-2 border rounded-2 p-1.5 px-2 bg-light shadow-xs" style="cursor: move;">
+                                    <i wire:sortable.handle class="bi bi-grid-3x2-gap text-muted" style="font-size: 0.85rem;"></i>
+                                    <span class="small fw-semibold text-dark">{{ $field['label'] }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                        <!-- Save Button -->
+                        <div class="text-end">
+                            <button type="button" class="btn btn-xs btn-info text-white px-3 py-1 fw-semibold w-100" wire:click="saveSortOrderReceipt">
                                 <i class="bi bi-save me-1"></i>{{ __('Save Receipt Order') }}
                             </button>
-                        @else
-                            <p class="text-muted text-center py-3 small">{{ __('No receipt address fields available.') }}</p>
-                        @endif
-                    </div>
-                </x-slot>
-            </x-mikrotik.section-form>
+                        </div>
+                    @else
+                        <p class="text-muted text-center py-3 small">{{ __('No receipt address fields available.') }}</p>
+                    @endif
+                </div>
+            </div>
         </div>
     </div>
 

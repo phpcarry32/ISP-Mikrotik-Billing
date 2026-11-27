@@ -1,13 +1,35 @@
 <div class="customers-page" data-customers-page>
     @include('livewire.partials.customer-list-toolbar')
-    <section class="card customers-data-card" wire:ignore aria-label="{{ __('Customer directory') }}">
-        <div class="customer-table-tools-slot"></div>
+    <div class="card card-outline card-info customers-data-card" wire:ignore aria-label="{{ __('Customer directory') }}" style="border-top:3px solid #0dcaf0">
+        <div class="card-header py-2 d-flex align-items-center justify-content-between">
+            <h3 class="card-title fs-6 mb-0">
+                <i class="bi bi-table me-2 text-info"></i>{{ __('Customer Directory') }}
+            </h3>
+            <div class="card-tools">
+                <div class="customer-table-tools-slot d-flex align-items-center gap-1 flex-wrap"></div>
+            </div>
+        </div>
+        {{-- Bulk Action Bar --}}
+        <div id="bulkActionBar" class="d-none d-flex align-items-center gap-2 px-3 py-2 border-bottom bg-warning bg-opacity-10">
+            <i class="bi bi-check2-square text-warning"></i>
+            <span class="fw-semibold small"><span id="bulkCount">0</span> {{ __('customer(s) selected') }}</span>
+            <button id="bulkDeleteBtn" class="btn btn-sm btn-danger ms-2">
+                <i class="bi bi-trash me-1"></i>{{ __('Delete Selected') }}
+            </button>
+            <button class="btn btn-sm btn-outline-secondary ms-1" id="bulkClearBtn">
+                <i class="bi bi-x-circle me-1"></i>{{ __('Clear') }}
+            </button>
+        </div>
+        <div class="card-body p-0">
         <div class="customer-table-scroll table-responsive">
             <table class="customer-table table table-hover custom-data-table align-middle mb-0 w-100" style="width:100%">
                 <caption class="visually-hidden">{{ __('Customers with billing and connection details') }}</caption>
                 <thead>
                     <tr>
-                        <th class="text-center">{{ __('SL') }}</th>
+                        <th class="text-center" style="width:30px">
+                            <input type="checkbox" id="selectAll" class="form-check-input" title="{{ __('Select all') }}">
+                        </th>
+                        <th class="text-center" style="width:40px">{{ __('SL') }}</th>
                         <th class="text-center">{{ __('Customer Identity') }}</th>
                         <th class="text-center">{{ __('Address') }}</th>
                         <th class="text-center">{{ __('Billing Breakdown') }}</th>
@@ -36,6 +58,7 @@
                 <tbody class="text-center"></tbody>
                 <tfoot class="bg-light border-top">
                     <tr class="page-totals-row">
+                        <th></th>
                         @for($i=0; $i<23; $i++)
                             <th id="page_total_{{ $i }}" @if($i==0) class="text-end fw-bold" @elseif($i==3) class="text-start small" @elseif($i==5) class="text-end" @endif>
                                 @if($i==0) {{ __('Page Totals:') }} @endif
@@ -43,6 +66,7 @@
                         @endfor
                     </tr>
                     <tr class="grand-totals-row">
+                        <th></th>
                         @for($i=0; $i<23; $i++)
                             <th id="full_total_{{ $i }}" @if($i==0) class="text-end fw-bold" @elseif($i==3) class="text-start small" @elseif($i==5) class="text-end" @endif>
                                 @if($i==0) {{ __('Grand Totals:') }} @endif
@@ -52,8 +76,9 @@
                 </tfoot>
             </table>
         </div>
-        <div class="customer-table-paging-slot"></div>
-    </section>
+        <div class="customer-table-paging-slot px-3 py-2 border-top bg-light"></div>
+        </div>{{-- card-body --}}
+    </div>{{-- card --}}
 
     @if($editingCustomerId)
         <div class="modal fade show" tabindex="-1" style="display: block; background: rgba(0,0,0,0.5);" aria-modal="true" role="dialog" wire:key="edit-customer-modal-{{ $editingCustomerId }}">
@@ -200,7 +225,7 @@
                         extend: 'excel',
                         text: '<i class="bi bi-file-earmark-excel"></i> {{ __("Excel") }}',
                         className: 'btn-outline-success',
-                        exportOptions: { columns: [0, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22], footer: true }
+                        exportOptions: { columns: [1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], footer: true }
                     },
                     {
                         extend: 'pdfHtml5',
@@ -208,13 +233,13 @@
                         className: 'btn-outline-danger',
                         orientation: 'landscape',
                         pageSize: 'LEGAL',
-                        exportOptions: { columns: [0, 8, 9, 10, 11, 12, 3, 20, 21, 22], footer: true }
+                        exportOptions: { columns: [1, 9, 10, 11, 12, 13, 14, 4, 21, 22, 23], footer: true }
                     },
                     {
                         extend: 'print',
                         text: '<i class="bi bi-printer"></i> {{ __("Print") }}',
                         className: 'btn-outline-dark',
-                        exportOptions: { columns: [0, 8, 9, 10, 11, 12, 3, 20, 21, 22], footer: true },
+                        exportOptions: { columns: [1, 9, 10, 11, 12, 13, 14, 4, 21, 22, 23], footer: true },
                         customize: function (win) {
                             $(win.document.body).find('h1').css('text-align', 'center').text('{{ __("Customer Billing Report") }}');
                             // We can manually append footer totals here if needed since footer: false is used
@@ -251,8 +276,21 @@
                         d.router_name = $('#router_filter').val();
                     }
                 },
+                columnDefs: [
+                    { targets: 0, orderable: false, searchable: false, width: '30px', className: 'text-center dt-checkrow' },
+                    { targets: 1, width: '40px' },
+                ],
                 columns: [
-                    { data: 'DT_RowIndex', name: 'DT_RowIndex', title: '{{ __('SL') }}', searchable: false, orderable: false, className: 'text-center' },
+                    {
+                        data: null,
+                        title: '<input type="checkbox" id="selectAll" class="form-check-input" title="{{ __('Select all') }}">',
+                        orderable: false,
+                        searchable: false,
+                        width: '30px',
+                        className: 'text-center dt-checkrow',
+                        render: function() { return '<input type="checkbox" class="form-check-input row-checkbox">'; }
+                    },
+                    { data: 'DT_RowIndex', name: 'DT_RowIndex', title: '{{ __('SL') }}', searchable: false, orderable: false, className: 'text-center', width: '40px' },
                     { data: 'customer_identity', name: 'customer_name', title: '{{ __('Customer Identity') }}', className: 'text-start' },
                     { data: 'customers_address', name: 'customers_address', title: '{{ __('Address') }}', className: 'text-start' },
                     { data: 'billing_breakdown', name: 'billing.monthly_rent', title: '{{ __('Billing Breakdown') }}', className: 'text-start' },
@@ -261,7 +299,7 @@
                     { data: 'disable_details', name: 'disable_details', title: '{{ __('Auto Disable') }}', className: 'text-center' },
                     { data: 'action', name: 'action', title: '{{ __('Action') }}', orderable: false, searchable: false, className: 'text-center' },
 
-                    // Invisible columns for raw data & totals (8-22)
+                    // Invisible columns for raw data & totals (9-23)
                     { data: 'customer_unique_id', name: 'customer_unique_id', title: '{{ __('ID') }}', visible: false, searchable: false },
                     { data: 'customer_name', name: 'customer_name', title: '{{ __('Name') }}', visible: false, searchable: false },
                     { data: 'customers_address', name: 'customers_address', title: '{{ __('Address') }}', visible: false, searchable: false },
@@ -287,8 +325,8 @@
                     };
 
                     var fields = {
-                        rent: 14, prev_due: 15, add_charge: 16, vat: 17, disc: 18, adv: 19,
-                        bill: 20, paid: 21, due: 22
+                        rent: 15, prev_due: 16, add_charge: 17, vat: 18, disc: 19, adv: 20,
+                        bill: 21, paid: 22, due: 23
                     };
 
                     var pageTotals = {}, grandTotals = {};
@@ -355,13 +393,13 @@
                     }
 
                     // Populate raw cells for Export/Print clarity
-                    $('#page_total_20').text(pageTotals.bill.toFixed(2));
-                    $('#page_total_21').text(pageTotals.paid.toFixed(2));
-                    $('#page_total_22').text(pageTotals.due.toFixed(2));
+                    $('#page_total_21').text(pageTotals.bill.toFixed(2));
+                    $('#page_total_22').text(pageTotals.paid.toFixed(2));
+                    $('#page_total_23').text(pageTotals.due.toFixed(2));
 
-                    $('#full_total_20').text(grandTotals.bill.toFixed(2));
-                    $('#full_total_21').text(grandTotals.paid.toFixed(2));
-                    $('#full_total_22').text(grandTotals.due.toFixed(2));
+                    $('#full_total_21').text(grandTotals.bill.toFixed(2));
+                    $('#full_total_22').text(grandTotals.paid.toFixed(2));
+                    $('#full_total_23').text(grandTotals.due.toFixed(2));
                 }
             });
 
@@ -379,6 +417,67 @@
             }
 
             table.on('draw', function () { updateCustomerCount(); });
+
+            // ── Select All / Deselect All ──
+            $(document).off('change.customerListSelectAll', '#selectAll').on('change.customerListSelectAll', '#selectAll', function() {
+                var checked = this.checked;
+                $('.customer-table tbody .row-checkbox').prop('checked', checked);
+                updateBulkBar();
+            });
+
+            $(document).off('change.customerList', '.row-checkbox').on('change.customerList', '.row-checkbox', function() {
+                var all  = $('.customer-table tbody .row-checkbox').length;
+                var done = $('.customer-table tbody .row-checkbox:checked').length;
+                $('#selectAll').prop('indeterminate', done > 0 && done < all).prop('checked', done === all);
+                updateBulkBar();
+            });
+
+            function updateBulkBar() {
+                var count = $('.customer-table tbody .row-checkbox:checked').length;
+                if (count > 0) {
+                    $('#bulkActionBar').removeClass('d-none').find('#bulkCount').text(count);
+                } else {
+                    $('#bulkActionBar').addClass('d-none');
+                    $('#selectAll').prop('indeterminate', false).prop('checked', false);
+                }
+            }
+
+            // Clear checkboxes & bar on redraw
+            table.on('draw.dt', function() {
+                $('#selectAll').prop('indeterminate', false).prop('checked', false);
+                updateBulkBar();
+            });
+
+            // Clear selection
+            $('#bulkClearBtn').off('click.customerList').on('click.customerList', function() {
+                $('.customer-table tbody .row-checkbox').prop('checked', false);
+                $('#selectAll').prop('indeterminate', false).prop('checked', false);
+                updateBulkBar();
+            });
+
+            // Bulk Delete
+            $('#bulkDeleteBtn').off('click.customerList').on('click.customerList', function() {
+                var ids = [];
+                $('.customer-table tbody .row-checkbox:checked').each(function() {
+                    var row = $(this).closest('tr');
+                    var btn = row.find('.action-btns .btn-danger[data-id]');
+                    if (btn.length) ids.push(btn.data('id'));
+                });
+                if (!ids.length) return;
+                Swal.fire({
+                    title: "{{ __('Delete selected customers?') }}",
+                    text: ids.length + " {{ __('customers will be permanently deleted.') }}",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc3545',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: "{{ __('Yes, delete all!') }}"
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        ids.forEach(id => Livewire.dispatch('delete-customer', { id: id }));
+                    }
+                });
+            });
 
             // Logic to reset table search when a filter is clicked
             function resetTableState() {

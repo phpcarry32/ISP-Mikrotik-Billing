@@ -2,40 +2,55 @@
 // The full AdminLTE stylesheet lives in vendor/adminlte/adminlte.css and is
 // imported at the end of app.scss; only custom bits belong here.
 
-.app-sidebar {
+.app-sidebar,
+.isp-sidebar {
     .isp-brand-icon {
         display: grid;
         place-items: center;
-        width: 34px;
-        height: 34px;
+        width: 26px;
+        height: 26px;
         flex-shrink: 0;
-        font-size: 24px;
+        font-size: 16px;
         color: var(--bs-primary);
     }
     .brand-image {
         flex-shrink: 0;
         object-fit: contain;
+        max-height: 26px !important;
+        max-width: 26px !important;
     }
     .brand-text {
         overflow: hidden;
         text-overflow: ellipsis;
+        font-size: 13.5px;
+        font-weight: 600;
+        letter-spacing: -0.2px;
     }
 
     .sidebar-menu .badge {
-        font-size: 10px;
-        padding: 3px 5px;
+        font-size: 9px;
+        padding: 2px 4px;
+        font-weight: 500;
     }
+
+    .sidebar-menu .nav-icon {
+        min-width: 16px;
+        width: 16px;
+        font-size: 13.5px;
+    }
+
     a:focus-visible,
     button:focus-visible {
         outline: 2px solid #9ac5ff;
         outline-offset: -2px;
     }
-
 }
+
 
 // Keep page content clear of the mobile bottom tab bar.
 @media (max-width: 991.98px) {
-    .app-main {
+    .app-main,
+    .content {
         padding-bottom: 4.5rem;
     }
 }

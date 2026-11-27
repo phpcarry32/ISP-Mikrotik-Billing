@@ -33,4 +33,9 @@ class PackageList extends Model
     {
         return $this->belongsTo(Reseller::class, 'reseller_id');
     }
+
+    public function customers()
+    {
+        return $this->hasMany(CustomersInfo::class, 'package_id', 'id');
+    }
 }
