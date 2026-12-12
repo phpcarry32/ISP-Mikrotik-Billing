@@ -21,7 +21,7 @@ class CustomerDiagnosticsController extends Controller
             $search = trim($search);
 
             // Find matching customers by ID, Mobile, Name, or PPPoE Username
-            $allMatchedCustomers = CustomersInfo::with(['billing_info', 'oltOnus.device', 'oltOnus.ponPort', 'pppUser'])
+            $allMatchedCustomers = CustomersInfo::with(['billing', 'package', 'oltOnus.device', 'oltOnus.ponPort', 'pppUser'])
                 ->where('customer_unique_id', $search)
                 ->orWhere('mobile', 'like', "%{$search}%")
                 ->orWhere('customer_name', 'like', "%{$search}%")
@@ -32,7 +32,7 @@ class CustomerDiagnosticsController extends Controller
 
             // If not found in Customers directly, check if search is an ONU Serial Number
             if ($allMatchedCustomers->isEmpty()) {
-                $onu = OltOnu::with(['device', 'ponPort', 'customer.billing_info', 'customer.pppUser', 'opticalHistories' => function ($h) {
+                $onu = OltOnu::with(['device', 'ponPort', 'customer.billing', 'customer.package', 'customer.pppUser', 'opticalHistories' => function ($h) {
                     $h->latest('checked_at')->take(10);
                 }])->where('sn', $search)->orWhere('loid', $search)->first();
 

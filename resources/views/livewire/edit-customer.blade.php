@@ -20,7 +20,7 @@
                                         <td>
                                             @if ($field === 'customer_unique_id' || $field === 'created_at' || $field === 'updated_at')
                                                 <span>
-                                                    {!! !empty($fields['customer'][$field]) ? $fields['customer'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                    {!! !empty($fields['customer'][$field]) ? e($fields['customer'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                                 </span>
                                             @elseif ($field === 'photo_url')
                                                 @if ($photo_url)
@@ -45,13 +45,13 @@
                                                     $wire.startEditing('{{ $field }}');"
                                                     style="cursor: pointer; text-decoration: underline dotted;"
                                                     class="link-success">
-                                                    {!! !empty($fields['customer'][$field]) ? $fields['customer'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                    {!! !empty($fields['customer'][$field]) ? e($fields['customer'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                                 </span>
                                             @endif
 
                                             <div x-show="isEditing === '{{ $field }}'"
                                                 @click.away="isEditing = null;
-                                                tempValue['{{ $field }}'] = '{{ $fields['customer'][$field] ?? '' }}';
+                                                tempValue['{{ $field }}'] = @js( $fields['customer'][$field] ?? '' );
                                                 $wire.cancelEditing('{{ $field }}')"
                                                 style="display: none;" class="input-group mt-2">
 
@@ -109,7 +109,7 @@
                                                 $wire.startEditing('customerAddress.{{ $field }}');"
                                                 style="cursor: pointer; text-decoration: underline dotted;"
                                                 class="link-success">
-                                                {!! !empty($fields['customerAddress'][$field]) ? $fields['customerAddress'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                {!! !empty($fields['customerAddress'][$field]) ? e($fields['customerAddress'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                             </span>
                                             <div x-show="isEditing === 'customerAddress.{{ $field }}'"
                                                 @click.away="isEditing = null;
@@ -165,7 +165,7 @@
                                         <th>{{ __(ucwords(str_replace('_', ' ', $field))) }}:</th>
                                         <td>
                                             <span>
-                                                {!! !empty($fields['billing'][$field]) ? $fields['billing'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                {!! !empty($fields['billing'][$field]) ? e($fields['billing'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                             </span>
                                             {{-- <span x-show="isEditing !== 'billing.{{ $field }}'"
                                                 @click="isEditing = 'billing.{{ $field }}';
@@ -365,13 +365,13 @@
                                                         $wire.startEditing('pppUser.{{ $field }}');"
                                                         style="cursor: pointer; text-decoration: underline dotted;"
                                                         class="link-success">
-                                                        {!! !empty($fields['pppUser'][$field]) ? $fields['pppUser'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                        {!! !empty($fields['pppUser'][$field]) ? e($fields['pppUser'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                                     </span>
                                                 @endif
  
                                                 <div x-show="isEditing === 'pppUser.{{ $field }}'"
                                                     @click.away="isEditing = null;
-                                                    tempValue['pppUser.{{ $field }}'] = '{{ $fields['pppUser'][$field] ?? '' }}';
+                                                    tempValue['pppUser.{{ $field }}'] = @js($fields['pppUser'][$field] ?? '');
                                                     $wire.cancelEditing('pppUser.{{ $field }}')"
                                                     style="display: none;" class="input-group mt-2">
                                                     @if ($field === 'connection_date')
@@ -390,8 +390,8 @@
                                                         <select x-model="tempValue['pppUser.{{ $field }}']"
                                                             class="form-control form-control-sm h-50">
                                                             <option value="">{{ __('Select') }} {{ ucwords(str_replace('_', ' ', $field)) }}</option>
-                                                            @foreach ($interfaceNames as $interfaceName)
-                                                                <option value="{{ $interfaceName }}">{{ $interfaceName }}</option>
+                                                            @foreach ($profileNames ?? [] as $profileName)
+                                                                <option value="{{ $profileName }}">{{ $profileName }}</option>
                                                             @endforeach
                                                         </select>
                                                     @elseif ($field === 'auto_disable_date')
@@ -550,13 +550,13 @@
                                                     $wire.startEditing('official.{{ $field }}');"
                                                     style="cursor: pointer; text-decoration: underline dotted;"
                                                     class="link-success">
-                                                    {!! !empty($fields['official'][$field]) ? $fields['official'][$field] : '<span class="text-danger">' . __('Empty') . '</span>' !!}
+                                                    {!! !empty($fields['official'][$field]) ? e($fields['official'][$field]) : '<span class="text-danger">' . __('Empty') . '</span>' !!}
                                                 </span>
                                             @endif
 
                                             <div x-show="isEditing === 'official.{{ $field }}'"
                                                 @click.away="isEditing = null;
-                                                tempValue['official.{{ $field }}'] = '{{ $fields['official'][$field] ?? '' }}';
+                                                tempValue['official.{{ $field }}'] = @js($fields['official'][$field] ?? '');
                                                 $wire.cancelEditing('official.{{ $field }}')"
                                                 style="display: none;" class="input-group mt-2">
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Payment;
 
+use App\Exceptions\DuplicatePaymentException;
 use App\Http\Controllers\Controller;
 use App\Models\CustomersInfo;
 use App\Services\PaymentService;
@@ -70,8 +71,8 @@ class BkashPaymentController extends Controller
         $customer = $user->customer;
 
         // Auto-detect local development to offer sandbox mock helper
-        $host = request()->getHost();
-        $isLocal = str_ends_with($host, '.test') || str_ends_with($host, '.local') || $host === 'localhost' || $host === '127.0.0.1';
+        // Decided by APP_ENV, never by the Host header, which the visitor controls.
+        $isLocal = app()->environment('local', 'testing');
 
         if ($isLocal && $request->has('mock')) {
             return $this->showMockPaymentPage('bKash', $customer, $amount);
@@ -197,6 +198,9 @@ class BkashPaymentController extends Controller
                 return redirect()->route('filament.portal.pages.pay-bill')
                     ->with('error', 'Payment verification failed: '.($res['statusMessage'] ?? 'Unknown error'));
 
+            } catch (DuplicatePaymentException) {
+                return redirect()->route('filament.portal.pages.dashboard')
+                    ->with('info', 'This payment has already been processed.');
             } catch (\Exception $e) {
                 Log::error('bKash callback execution exception: '.$e->getMessage());
 
@@ -211,13 +215,17 @@ class BkashPaymentController extends Controller
 
     public function mockSubmit(Request $request)
     {
+        // Simulated payments mark real bills as paid.
+        abort_unless(app()->environment('local', 'testing'), 404);
+
         $request->validate([
-            'customer_id' => 'required|exists:customers_infos,id',
             'amount' => 'required|numeric|min:1',
             'gateway' => 'required',
         ]);
 
-        $customer = CustomersInfo::find($request->customer_id);
+        $customer = auth('ppp')->user()?->customer;
+        abort_unless($customer !== null, 403);
+
         $amount = (float) $request->amount;
         $gateway = strtolower($request->gateway);
         $trxID = strtoupper($gateway).'_MOCK_'.strtoupper(uniqid());

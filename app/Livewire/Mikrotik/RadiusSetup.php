@@ -3,11 +3,14 @@
 namespace App\Livewire\Mikrotik;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\RouterList;
 use Livewire\Component;
 
 class RadiusSetup extends Component
 {
+    use RequiresRouterSetupAccess;
+
     public string $selectedRouter = '';
 
     public string $r_address = '';

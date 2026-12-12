@@ -21,6 +21,8 @@ class MikrotikApiService
                 'port' => $port ?? 8728,
                 'timeout' => $timeout,
                 'attempts' => 1,
+                // Without this the library waits 30 seconds for every unanswered read.
+                'socket_timeout' => max(10, $timeout),
             ]);
 
             $this->client = new Client($config);

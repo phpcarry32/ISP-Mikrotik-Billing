@@ -88,7 +88,7 @@ Route::domain($baseDomain)->group(function () {
 
     // Public voucher redemption route on main domain
     Route::get('/recharge/voucher', [PortalVoucherController::class, 'showRechargeForm'])->name('welcome.voucher.recharge');
-    Route::post('/recharge/voucher', [PortalVoucherController::class, 'redeem'])->name('welcome.voucher.redeem');
+    Route::post('/recharge/voucher', [PortalVoucherController::class, 'redeem'])->middleware('throttle:10,1')->name('welcome.voucher.redeem');
 
     Route::get('/portal', function () {
         $host = request()->getHost();
@@ -127,7 +127,7 @@ Route::middleware([
                 return response()->download($path);
             }
             abort(404, 'Backup file not found.');
-        })->name('system.db-backup.download');
+        })->middleware('role:Super Admin')->name('system.db-backup.download');
 
         Route::redirect('/', '/dashboard');
 
@@ -138,7 +138,6 @@ Route::middleware([
         Route::get('customers/data', [CustomerList::class, 'getData'])->name('customers.data');
         Route::get('customers/{id}/edit', [CustomerList::class, 'edit'])->name('customers.edit');
         Route::get('customers/{id}', \App\Livewire\CustomerProfile::class)->name('customers.show');
-        Route::patch('customers/{id}', [CustomerList::class, 'update'])->name('customers.update');
         Route::get('customers', CustomerList::class)->name('customers.index');
 
         Route::get('/new/customers', CustomerList::class)->name('customers-new');
@@ -186,7 +185,7 @@ Route::middleware([
             ->name('site-settings');
 
         // Network Operations / OLT Dedicated Workspace
-        Route::prefix('network')->as('network.')->group(base_path('routes/network.php'));
+        Route::prefix('network')->as('network.')->middleware('access:mikrotik-setup')->group(base_path('routes/network.php'));
 
 
         // main site content management (deprecate name but keeps route if needed or redirection)
@@ -269,16 +268,12 @@ Route::domain('portal.'.$baseDomain)->group(function () {
         Route::get('/payment/bkash/initiate', [BkashPaymentController::class, 'initiate'])->name('payment.bkash.initiate');
         Route::get('/payment/nagad/initiate', [NagadPaymentController::class, 'initiate'])->name('payment.nagad.initiate');
         Route::get('/payment/sslcommerz/initiate', [SslCommerzPaymentController::class, 'initiate'])->name('payment.sslcommerz.initiate');
+        Route::post('/payment/mock/submit', [BkashPaymentController::class, 'mockSubmit'])->name('payment.mock.submit');
     });
 
     // Public payment callback routes (Gateways redirect here, CSRF is disabled for POSTs)
-    Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->name('quick.pay');
-    Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->name('quick.pay.initiate');
-
-    // Diagnostic & Network Control Routes
-    Route::post('/network/kick-session', [\App\Http\Controllers\NetworkDiagnosticController::class, 'kickSession'])->name('network.kick-session');
-    Route::post('/network/ping-customer', [\App\Http\Controllers\NetworkDiagnosticController::class, 'pingCustomer'])->name('network.ping-customer');
-    Route::get('/network/router-health', [\App\Http\Controllers\NetworkDiagnosticController::class, 'routerHealth'])->name('network.router-health');
+    Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->middleware('throttle:30,1')->name('quick.pay');
+    Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->middleware('throttle:10,1')->name('quick.pay.initiate');
 
     Route::any('/payment/bkash/callback', [BkashPaymentController::class, 'callback'])->name('payment.bkash.callback');
     Route::any('/payment/nagad/callback', [NagadPaymentController::class, 'callback'])->name('payment.nagad.callback');
@@ -290,20 +285,22 @@ Route::domain('portal.'.$baseDomain)->group(function () {
     Route::any('/payment/{gateway}/fail', [PayBridgePaymentController::class, 'fail'])->name('payment.fail');
     Route::any('/payment/{gateway}/cancel', [PayBridgePaymentController::class, 'cancel'])->name('payment.cancel');
     Route::any('/payment/{gateway}/webhook', [PayBridgePaymentController::class, 'webhook'])->name('payment.webhook');
-    Route::post('/payment/mock/submit', [BkashPaymentController::class, 'mockSubmit'])->name('payment.mock.submit');
 
     // Public voucher redemption route
     Route::get('/recharge/voucher', [PortalVoucherController::class, 'showRechargeForm'])->name('portal.voucher.recharge');
-    Route::post('/recharge/voucher', [PortalVoucherController::class, 'redeem'])->name('portal.voucher.redeem');
+    Route::post('/recharge/voucher', [PortalVoucherController::class, 'redeem'])->middleware('throttle:10,1')->name('portal.voucher.redeem');
 });
 
 // Fallback universal PayBridge routes (for root host or IP redirects)
-Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->name('quick.pay.fallback');
-Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->name('quick.pay.initiate.fallback');
+Route::get('/quick-pay', [\App\Http\Controllers\Payment\QuickPayController::class, 'show'])->middleware('throttle:30,1')->name('quick.pay.fallback');
+Route::post('/quick-pay/initiate', [\App\Http\Controllers\Payment\QuickPayController::class, 'initiate'])->middleware('throttle:10,1')->name('quick.pay.initiate.fallback');
 
-Route::post('/network/kick-session', [\App\Http\Controllers\NetworkDiagnosticController::class, 'kickSession'])->name('network.kick-session.fallback');
-Route::post('/network/ping-customer', [\App\Http\Controllers\NetworkDiagnosticController::class, 'pingCustomer'])->name('network.ping-customer.fallback');
-Route::get('/network/router-health', [\App\Http\Controllers\NetworkDiagnosticController::class, 'routerHealth'])->name('network.router-health.fallback');
+// Diagnostic & Network Control Routes: these act on live routers, so staff only.
+Route::middleware(['auth:sanctum', config('jetstream.auth_session'), 'verified', 'restrict.profile', 'throttle:30,1'])->group(function () {
+    Route::post('/network/kick-session', [\App\Http\Controllers\NetworkDiagnosticController::class, 'kickSession'])->name('network.kick-session.fallback');
+    Route::post('/network/ping-customer', [\App\Http\Controllers\NetworkDiagnosticController::class, 'pingCustomer'])->name('network.ping-customer.fallback');
+    Route::get('/network/router-health', [\App\Http\Controllers\NetworkDiagnosticController::class, 'routerHealth'])->name('network.router-health.fallback');
+});
 
 Route::any('/payment/{gateway}/callback', [PayBridgePaymentController::class, 'callback'])->name('payment.paybridge.callback.fallback');
 Route::any('/payment/{gateway}/success', [PayBridgePaymentController::class, 'success'])->name('payment.success.fallback');

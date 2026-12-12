@@ -769,16 +769,19 @@
                             <div class="col-6">
                                 <label class="form-label">{{ __('Rate Limit') }}</label>
                                 <input type="text" class="form-control form-control-sm" wire:model="up_rate_limit" placeholder="2M/2M">
+                                @error('up_rate_limit')<div class="text-danger small">{{ $message }}</div>@enderror
                             </div>
                         </div>
                         <div class="row g-2 mb-2">
                             <div class="col-6">
                                 <label class="form-label">{!! __('Session Timeout :info', ['info' => '<small class="text-muted">(ex: 60m,24h,1d,1d1h1m)</small>']) !!}</label>
                                 <input type="text" class="form-control form-control-sm" wire:model="up_session_timeout" placeholder="60m">
+                                @error('up_session_timeout')<div class="text-danger small">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-6">
                                 <label class="form-label">{!! __('Idle Timeout :info', ['info' => '<small class="text-muted">(ex: 60m,24h,1d,1d1h1m)</small>']) !!}</label>
                                 <input type="text" class="form-control form-control-sm" wire:model="up_idle_timeout" placeholder="30m">
+                                @error('up_idle_timeout')<div class="text-danger small">{{ $message }}</div>@enderror
                             </div>
                         </div>
                         <div class="row g-2 mb-2">
@@ -1381,6 +1384,7 @@
                                 </label>
                                 <input type="text" class="form-control form-control-sm"
                                        wire:model="u_limit_uptime" placeholder="60m">
+                                @error('u_limit_uptime')<div class="text-danger small">{{ $message }}</div>@enderror
                                 @if($u_validity_type === 'realtime')
                                     <div class="form-text text-danger"><small><i class="bi bi-exclamation-triangle me-1"></i>{{ __('Time starts after login, offline time is also deducted') }}</small></div>
                                 @else
@@ -1391,6 +1395,7 @@
                                 <label class="form-label">{{ __('Limit Bytes (Total)') }}</label>
                                 <input type="text" class="form-control form-control-sm"
                                        wire:model="u_limit_bytes" placeholder="{{ __('e.g. 1073741824 (1GB)') }}">
+                                @error('u_limit_bytes')<div class="text-danger small">{{ $message }}</div>@enderror
                                 <div class="form-text">{{ __('Bytes. Leave blank for unlimited.') }}</div>
                             </div>
                             <div class="col-12">

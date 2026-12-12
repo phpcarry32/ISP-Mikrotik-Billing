@@ -24,7 +24,7 @@
             <a class="dropdown-item" href="{{ route('admin-roles') }}" wire:navigate><i class="bi bi-shield-lock" aria-hidden="true"></i>{{ __('Manage roles') }}</a>
         @endif
         @if (!empty($systemUpdate['has_update']) && $signedInUser->hasRole('Super Admin'))
-            <a class="dropdown-item" href="{{ route('admin.plugins') }}" wire:navigate><i class="bi bi-arrow-up-circle" aria-hidden="true"></i>{{ __('Updates available') }}</a>
+            <a class="dropdown-item" href="{{ route('site-settings') }}" wire:navigate><i class="bi bi-arrow-up-circle" aria-hidden="true"></i>{{ __('Updates available') }}</a>
         @endif
         <button class="dropdown-item" type="button" data-bs-toggle="offcanvas" data-bs-target="#settings-offcanvas"><i class="bi bi-layout-sidebar" aria-hidden="true"></i>{{ __('Display settings') }}</button>
         <div class="isp-theme-choices" role="group" aria-label="{{ __('Appearance') }}">

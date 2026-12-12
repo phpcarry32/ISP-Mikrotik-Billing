@@ -38,6 +38,9 @@ class PermissionSeeder extends Seeder
             'payment-edit',
             'payment-delete',
             'payment-history',
+            'payment-collection-edit',
+            'payment-collection-report',
+            'payment-collection-invoice',
             'address-setup',
             'edit-address',
             'delete-address',
@@ -76,11 +79,18 @@ class PermissionSeeder extends Seeder
             'print-setup',
             'payment-setup',
             'mikrotik-auto-backup',
+            'site-setup',
+            'plugin-manager',
+            'manage-expenses',
+            'view-profit-summary',
+            'manage-purchase-requests',
+            'manage-inventory',
+            'view-inventory',
         ];
 
         // Looping and Inserting Array's Permissions into Permission Table
         foreach ($permissions as $permission) {
-            Permission::create(['name' => $permission]);
+            Permission::findOrCreate($permission, 'web');
         }
     }
 }

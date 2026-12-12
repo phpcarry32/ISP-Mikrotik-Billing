@@ -60,7 +60,7 @@
                     <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="profileDropdown">
                         <li class="dropdown-header">{{ __('Manage Account') }}</li>
                         <li><a wire:navigate.hover wire:current="active" class="dropdown-item" href="{{ route('profile.show') }}">{{ __('Profile') }}</a></li>
-                        @canany(['create-role', 'edit-role', 'delete-role'])
+                        @canany(['create-user-role', 'edit-user-role', 'view-user-role', 'delete-user-role'])
                             <li><a wire:navigate.hover wire:current="active" class="dropdown-item" href="{{ route('roles.index') }}">{{ __('Manage Role') }}</a></li>
                         @endcanany
 

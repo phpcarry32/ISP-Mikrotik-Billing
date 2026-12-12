@@ -26,6 +26,7 @@ yarn-error.log
 # Local backup / copy files
 * copy.php
 *.sql
+/backups/
 
 # Standalone Plugin Repositories
 /plugins/inventory-manager

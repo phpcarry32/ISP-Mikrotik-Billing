@@ -11,6 +11,8 @@ class RouterList extends Model
 
     protected $fillable = ['router_name', 'ip_address', 'username', 'password', 'action', 'ssh_port', 'api_port'];
 
+    protected $hidden = ['username', 'password'];
+
     /**
      * Helper to encrypt value if it's plaintext.
      */

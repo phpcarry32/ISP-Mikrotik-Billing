@@ -17,6 +17,8 @@
             </div>
         </header>
 
+        @include('network.partials.olt-status')
+
         <div class="row justify-content-center">
             <div class="col-12 col-lg-8">
                 <div class="card card-outline card-primary shadow-xs">

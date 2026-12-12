@@ -151,16 +151,13 @@
                         <div class="col-md-12 mt-4 pt-3 border-top">
                             <form wire:submit.prevent="savePayment" class="row g-2 align-items-center">
                                 <div class="col-md-3 col-sm-12">
-                                    <input type="number" class="form-control form-control-sm" name="paid_amount" id="paid_amount" wire:model="paid_amount" wire:keyup="calculatePayment" min="1" autofocus placeholder="{{ __('Pay Amount') }}" required style="border-radius: 6px;">
-                                </div>
-                                <div class="col-md-3 col-sm-12">
-                                    <input type="text" class="form-control form-control-sm" name="invoice" id="invoice" wire:model.live="invoice" placeholder="{{ __('Invoice No') }}" style="border-radius: 6px;">
+                                    <input type="number" class="form-control form-control-sm" name="paid_amount" id="paid_amount" wire:model="paid_amount" wire:keyup="calculatePayment" min="1" step="0.01" autofocus placeholder="{{ __('Pay Amount') }}" required style="border-radius: 6px;">
                                 </div>
                                 <div class="col-md-3 col-sm-12">
                                     <input type="date" class="form-control form-control-sm" name="expire_date" id="expire_date" wire:model.live="expire_date" style="border-radius: 6px;">
                                 </div>
                                 <div class="col-md-3 col-sm-12">
-                                    <button class="btn btn-sm btn-success w-100 py-1.5" style="border-radius: 6px;">
+                                    <button type="submit" wire:loading.attr="disabled" class="btn btn-sm btn-success w-100 py-1.5" style="border-radius: 6px;">
                                         <i class="bi bi-check-circle me-1"></i>{{ __('Pay Now') }}
                                     </button>
                                 </div>

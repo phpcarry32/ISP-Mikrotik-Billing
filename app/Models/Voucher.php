@@ -58,7 +58,8 @@ class Voucher extends Model
      */
     public function isExpired(): bool
     {
-        return $this->expiry_date->isPast();
+        // Valid through the whole of its expiry date, not only until midnight at its start.
+        return $this->expiry_date->copy()->endOfDay()->isPast();
     }
 
     /**

@@ -13,7 +13,7 @@ class ProfitSummaryController extends Controller
 {
     public function index()
     {
-        abortIfNoAccess(['Super Admin', 'Accountant'], ['view-profit-summary']);
+        abort_unless(hasAccess(['Super Admin', 'Accountant'], ['view-profit-summary']), 403);
 
         $month = (int) request('month', now()->month);
         $year  = (int) request('year',  now()->year);

@@ -3,6 +3,7 @@
 namespace App\Livewire\Mikrotik;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\RouterList;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
@@ -10,6 +11,8 @@ use Livewire\Component;
 
 class BackupManager extends Component
 {
+    use RequiresRouterSetupAccess;
+
     public string $selectedRouter = '';
 
     public array $backups = [];
@@ -177,10 +180,9 @@ class BackupManager extends Component
                 }
             } else {
                 // Delete binary .backup from router flash + its local .rsc mirror
-                $safeName = addcslashes($name, "\"\\");
                 $ctrl->singleWrite(
                     $this->selectedRouter,
-                    '/file remove [find name="'.$safeName.'"]'
+                    '/file remove [find name='.$ctrl->mtQuote($name).']'
                 );
                 flash()->success("Remote backup '{$name}' deleted from router.");
 
@@ -205,12 +207,11 @@ class BackupManager extends Component
             return;
         }
 
-        $safeName = addcslashes(basename($name), "\"\\");
-
         try {
-            app(MikrotikController::class)->singleWrite(
+            $ctrl = app(MikrotikController::class);
+            $ctrl->singleWrite(
                 $this->selectedRouter,
-                '/system backup load name="'.$safeName.'"'
+                '/system backup load name='.$ctrl->mtQuote(basename($name))
             );
 
             flash()->success("Restore initiated. The router '{$this->selectedRouter}' will now reboot and apply the configuration.");

@@ -56,12 +56,28 @@ class PluginManager extends Component
     public ?array $activeChangelog = null;
     public bool $isApplyingUpdate = false;
 
+    /** Plugins run as application code, so site-setup is not enough. */
+    private function canManagePlugins(): bool
+    {
+        return auth()->user()?->reseller === null && hasAccess(['Super Admin'], ['plugin-manager']);
+    }
+
+    /** Runs before every update and action. The first render only shows a notice: this sits inside Site Settings. */
+    public function hydrate(): void
+    {
+        abort_unless($this->canManagePlugins(), 403, 'Unauthorized access to Plugin Manager.');
+    }
+
+    /** A slug becomes a directory that is deleted or run, so it must be a single plain name. */
+    private function validSlug(mixed $slug): bool
+    {
+        return is_string($slug) && preg_match('/\A[a-zA-Z0-9_\-]+\z/', $slug) === 1;
+    }
+
     public function mount(): void
     {
-        if (! hasAccess(['Super Admin'], ['plugin-manager', 'site-setup'])) {
-            if (! auth()->user()->hasRole('Super Admin') && ! auth()->user()->can('site-setup')) {
-                abort(403, 'Unauthorized access to Plugin Manager.');
-            }
+        if (! $this->canManagePlugins()) {
+            return;
         }
 
         $this->checkUpdates(false);
@@ -145,7 +161,7 @@ class PluginManager extends Component
         $enriched = [];
         foreach ($catalog as $item) {
             $slug = $item['id'] ?? '';
-            if (empty($slug)) {
+            if (! $this->validSlug($slug)) {
                 continue;
             }
 
@@ -347,6 +363,11 @@ class PluginManager extends Component
             $this->errorMessage = 'plugin.json is missing the required "id" field.';
             return;
         }
+        if (! $this->validSlug($meta['id'])) {
+            File::deleteDirectory($tempDir);
+            $this->errorMessage = 'plugin.json has an invalid "id" format.';
+            return;
+        }
 
         $slug        = $meta['id'];
         $destination = base_path("plugins/{$slug}");
@@ -427,6 +448,11 @@ class PluginManager extends Component
         $this->resetMessages();
         $this->consoleOutput = null;
 
+        if (! $this->validSlug($slug)) {
+            $this->errorMessage = 'Invalid plugin name.';
+            return;
+        }
+
         $dir = base_path("plugins/{$slug}");
         if (! is_dir($dir . '/.git')) {
             $this->errorMessage = "Plugin [{$slug}] is not a Git repository.";
@@ -456,6 +482,11 @@ class PluginManager extends Component
     // ──────────────────────────────────────────────────────────────────────────
     public function openPluginChangelog(string $slug): void
     {
+        if (! $this->validSlug($slug)) {
+            $this->errorMessage = 'Invalid plugin name.';
+            return;
+        }
+
         $updateService = app(UpdateManagerService::class);
         $updateInfo = $updateService->checkPluginUpdate($slug);
 
@@ -525,7 +556,12 @@ class PluginManager extends Component
                 $this->errorMessage = $result['message'];
             }
         } elseif ($this->activeChangelog['type'] === 'plugin') {
-            $slug = $this->activeChangelog['slug'];
+            $slug = $this->activeChangelog['slug'] ?? null;
+            if (! $this->validSlug($slug)) {
+                $this->closeChangelogModal();
+                $this->errorMessage = 'Invalid plugin name.';
+                return;
+            }
             $result = $updateService->performPluginUpdate($slug);
             $this->consoleOutput = $result['output'] ?? '';
 
@@ -558,7 +594,10 @@ class PluginManager extends Component
         }
 
         $key = trim($this->licenseKeyInput);
-        $this->storeLicenseKey($this->selectedPluginSlug, $key);
+        if (! $this->storeLicenseKey($this->selectedPluginSlug, $key)) {
+            $this->errorMessage = 'Invalid plugin name or license key.';
+            return;
+        }
 
         cache()->forget('plugin_license_' . $this->selectedPluginSlug . '_' . md5($key));
 
@@ -570,6 +609,11 @@ class PluginManager extends Component
     public function runMigrations(string $slug): void
     {
         $this->resetMessages();
+
+        if (! $this->validSlug($slug)) {
+            $this->errorMessage = 'Invalid plugin name.';
+            return;
+        }
 
         $path = "plugins/{$slug}/database/migrations";
         if (! is_dir(base_path($path))) {
@@ -592,6 +636,11 @@ class PluginManager extends Component
     public function uninstallPlugin(string $slug): void
     {
         $this->resetMessages();
+
+        if (! $this->validSlug($slug)) {
+            $this->errorMessage = 'Invalid plugin name.';
+            return;
+        }
 
         /** @var PluginManagerService $manager */
         $manager = app(PluginManagerService::class);
@@ -719,13 +768,18 @@ class PluginManager extends Component
         return [true, "Plugin [{$pluginName}] v{$pluginVersion} installed successfully!"];
     }
 
-    protected function storeLicenseKey(string $slug, string $key): void
+    protected function storeLicenseKey(string $slug, string $key): bool
     {
+        // Written into .env: quotes, line breaks or ${...} would add or change other settings.
+        if (! $this->validSlug($slug) || preg_match('/\A[\x20-\x7E]*\z/', $key) !== 1 || strpbrk($key, '"\'`$\\') !== false) {
+            return false;
+        }
+
         $envKey  = 'PLUGIN_LICENSE_' . strtoupper(str_replace('-', '_', $slug));
         $envPath = base_path('.env');
 
         if (! file_exists($envPath)) {
-            return;
+            return true;
         }
 
         $content = file_get_contents($envPath);
@@ -738,6 +792,8 @@ class PluginManager extends Component
         }
 
         file_put_contents($envPath, $content);
+
+        return true;
     }
 
     protected function resetMessages(): void
@@ -748,6 +804,10 @@ class PluginManager extends Component
 
     public function render()
     {
+        if (! $this->canManagePlugins()) {
+            return '<div class="alert alert-secondary mb-0">{{ __(\'You do not have permission to manage plugins.\') }}</div>';
+        }
+
         return view('livewire.admin.plugin-manager', [
             'plugins' => $this->plugins,
         ])->layout('layouts.app');

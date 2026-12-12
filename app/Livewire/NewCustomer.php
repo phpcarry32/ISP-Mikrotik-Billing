@@ -14,8 +14,6 @@ use App\Models\RouterList;
 use App\Models\User;
 // MikrotikSSHService removed — all router I/O routed through MikrotikController (pooled + cached)
 use App\Rules\ValidPhoneDigits;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
@@ -127,13 +125,35 @@ class NewCustomer extends Component
 
     public function mount()
     {
-        if (! auth()->user()->can('create-customer') && ! auth()->user()->hasRole('Reseller')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeCreate();
 
         $this->connected_by = auth()->id();
 
         return true;
+    }
+
+    /**
+     * Livewire actions can be called directly, so each one checks, not only mount().
+     */
+    private function authorizeCreate(): void
+    {
+        $user = auth()->user();
+
+        if ($user?->hasRole('Reseller')) {
+            abort_unless($user->reseller?->isActive(), 403, 'Unauthorized action.');
+
+            return;
+        }
+
+        abort_unless($user?->can('create-customer'), 403, 'Unauthorized action.');
+    }
+
+    /**
+     * The network step is only shown to staff who may create router users.
+     */
+    private function canProvision(): bool
+    {
+        return ! auth()->user()->hasRole('Reseller') && auth()->user()->can('mikrotik-user-create');
     }
 
     public function rules()
@@ -146,7 +166,7 @@ class NewCustomer extends Component
             'alternative_mobile' => ['nullable', 'string', new ValidPhoneDigits],
             'identification_no' => 'nullable|min:9|max:17',
             'router_name' => 'nullable|required_with:service',
-            'service' => 'nullable|required_with:router_name',
+            'service' => 'nullable|required_with:router_name|in:static,pppoe',
             'interface' => 'nullable|required_if:service,static',
             'ip_address' => 'nullable|required_if:service,static|ip',
             'bandwidth' => 'nullable|required_if:service,static|regex:/^\d+(M|K)\/\d+(M|K)$/',
@@ -155,7 +175,7 @@ class NewCustomer extends Component
             'profile' => 'nullable|required_if:service,pppoe|string|max:25',
             'username' => 'nullable|required_if:service,pppoe|string|max:25',
             'monthly_rent' => 'required|numeric',
-            'connected_by' => 'required',
+            'connected_by' => 'required|exists:users,id',
             'billing_type' => 'required',
             'connection_type' => 'required',
             'connectivity_type' => 'required',
@@ -223,6 +243,9 @@ class NewCustomer extends Component
 
     public function getInterface($propertyName)
     {
+        $this->authorizeCreate();
+        abort_unless($this->canProvision(), 403, 'Unauthorized action.');
+
         if (in_array($propertyName, ['service', 'router_name'])) {
             $this->data = [
                 'service' => $this->service,
@@ -421,43 +444,14 @@ class NewCustomer extends Component
 
     public function save()
     {
+        $this->authorizeCreate();
+        abort_if(($this->router_name || $this->service) && ! $this->canProvision(), 403, 'Unauthorized action.');
+
         try {
             $this->calculateTotal('package_name');
             $this->validate();
 
-            if ($this->service == 'pppoe') {
-                try {
-                    // Add PPP secret via pooled/cached controller
-                    if ($this->ppp_remote_ip != '') {
-                        $cmd = "/ppp secret add name=\"{$this->username}\" password=\"{$this->password}\" service=\"{$this->service}\" profile=\"{$this->profile}\" comment=\"{$this->comment}\" remote-address=\"{$this->ppp_remote_ip}\" caller-id=\"{$this->caller_id}\" disabled=yes";
-                    } else {
-                        $cmd = "/ppp secret add name=\"{$this->username}\" password=\"{$this->password}\" service=\"{$this->service}\" profile=\"{$this->profile}\" comment=\"{$this->comment}\" caller-id=\"{$this->caller_id}\" disabled=yes";
-                    }
-
-                    app(MikrotikController::class)->singleWrite($this->router_name, $cmd);
-
-                    // Router write succeeded
-                    $this->createUser();
-
-                } catch (\Exception $e) {
-                    flash()->error('Router '.$e->getMessage().' is not connected!');
-                }
-            } elseif ($this->service == 'static') {
-                try {
-                    // Add simple queue via pooled/cached controller
-                    app(MikrotikController::class)->singleWrite(
-                        $this->router_name,
-                        "/queue simple add name=\"{$this->queue_name}\" profile=\"{$this->profile}\" address=\"{$this->ip_address}\" max-limit=\"{$this->bandwidth}\" comment=\"{$this->comment}\" disabled=yes"
-                    );
-
-                    // Router write succeeded
-                    $this->createUser();
-                } catch (\Exception $e) {
-                    flash()->error('Router '.$e->getMessage().' is not connected!');
-                }
-            } else {
-                $this->createUser();
-            }
+            return $this->createUser();
         } catch (ValidationException $e) {
             // Validation failed, extract error messages
             $errors = $e->validator->errors()->all();
@@ -474,16 +468,12 @@ class NewCustomer extends Component
         }
     }
 
-    public function createUser()
+    private function createUser()
     {
-        // Start a database transaction
-        DB::beginTransaction();
+        // Generate a unique filename and define the path
+        $path = 'customer-images/'.uniqid().'.jpg';
 
         try {
-            // Generate a unique filename and define the path
-            $filename = uniqid().'.jpg';
-            $path = 'customer-images/'.$filename;
-
             if ($this->photo_url) {
                 $image_file = $this->photo_url->getRealPath();
                 // create new manager instance with desired driver
@@ -496,136 +486,12 @@ class NewCustomer extends Component
                 $image->save(public_path("$path"));
             }
 
-            $pppUser = null;
-            if (auth()->user()->can('mikrotik-user-create')) {
-                // create ppp_user table record
-                $pppUserCheck = PPPSecrets::where('username', $this->username)->orwhere('username', $this->queue_name)->first();
+            CustomersInfo::createWithNextId(function (string $newId) use ($path) {
+                $customer = $this->storeCustomer($newId, $this->photo_url ? $path : null);
 
-                // Check if this PPP user is already linked to a customer
-                if ($pppUserCheck && CustomersInfo::where('ppp_user_id', $pppUserCheck->id)->exists()) {
-                    $this->dispatch('customerError', 'This PPP user is already linked to a customer', 'error');
-                }
-
-                if ($pppUserCheck) {
-                    $pppUser = $pppUserCheck;
-                } else {
-                    if ($this->router_name) {
-                        $pppUser = new PPPSecrets;
-                        $pppUser->router_name = $this->router_name;
-                        $pppUser->username = ($this->username != '') ? $this->username : $this->queue_name;
-                        $pppUser->password = $this->password;
-                        $pppUser->service = $this->service;
-                        $pppUser->profile = ($this->profile != '') ? $this->profile : $this->interface;
-                        $pppUser->bandwidth = $this->bandwidth;
-                        $pppUser->comment = $this->comment;
-                        $pppUser->caller_id = $this->caller_id;
-                        $pppUser->ppp_remote_ip = ($this->ppp_remote_ip != '') ? $this->ppp_remote_ip : $this->ip_address;
-                        $pppUser->save();
-                    }
-                }
-            }
-
-            // create customers_info table record
-            $prefix = siteUrlSettings('customer_id_prefix') ?: 'FCNET';
-            $lastCustomer = CustomersInfo::orderBy('id', 'desc')->value('customer_unique_id');
-            if ($lastCustomer) {
-                if (str_starts_with($lastCustomer, $prefix)) {
-                    $lastId = (int) substr($lastCustomer, strlen($prefix));
-                } else {
-                    if (preg_match('/(\d+)$/', $lastCustomer, $matches)) {
-                        $lastId = (int) $matches[1];
-                    } else {
-                        $lastId = 99;
-                    }
-                }
-                $newId = $prefix.($lastId + 1);
-            } else {
-                $newId = $prefix.'100';
-            }
-            $customer = new CustomersInfo;
-            if (auth()->user()->hasRole('Reseller')) {
-                $customer->reseller_id = auth()->user()->reseller->id;
-                $customer->status = 'pending';
-            }
-            $customer->customer_unique_id = $newId;
-            $customer->customer_name = $this->customer_name;
-            $customer->email = $this->email;
-            $customer->identification_no = $this->identification_no;
-            $customer->photo_url = $this->photo_url ? $path : null;
-            $customer->mobile = '88'.$this->mobile;
-            $customer->alternative_mobile = '88'.$this->alternative_mobile;
-            $customer->profession = $this->profession;
-            $customer->ppp_user_id = $pppUser?->id;
-            $customer->connection_date = $this->connection_date;
-
-            // Get package_id based on selected package name and router
-            $assignedPackageId = null;
-            if ($this->package_name) {
-                if (auth()->user()->hasRole('Reseller')) {
-                    $reseller = auth()->user()->reseller;
-                    $pkg = PackageList::where('package', $this->package_name)
-                        ->where(function ($q) use ($reseller) {
-                            $q->whereIn('id', $reseller->assignedPackages->pluck('id'))
-                                ->orWhere('reseller_id', $reseller->id);
-                        })->first();
-                    $assignedPackageId = $pkg?->id;
-                } else {
-                    $pkg = PackageList::where('package', $this->package_name)
-                        ->where('router_name', ! empty($this->router_name) ? $this->router_name : null);
-                    $assignedPackageId = $pkg->first()?->id;
-                }
-            }
-            $customer->package_id = $assignedPackageId;
-
-            $customer->save();
-
-            foreach ($this->address as $key => $value) {
-                // for each address field, create a new record
-                $customerAddress = new CustomersAddress;
-                $customerAddress->customer_address_unique_id = $customer->customer_unique_id;
-                $customerAddress->label_name = $key;
-
-                // input type should be fetched from the address field table
-                $inputType = AddressField::where('label', $key)->first();
-                if ($inputType) {
-                    $customerInputType = 'input_type_'.$inputType->input_type;
-                    $customerAddress->$customerInputType = $value;
-                }
-                $customerAddress->save();
-            }
-
-            $customerBilling = new BillingInfo;
-            $customerBilling->customer_bill_unique_id = $customer->customer_unique_id;
-            $customerBilling->billing_type = $this->billing_type;
-            $customerBilling->monthly_rent = $this->normalizeValue($this->monthly_rent);
-            $customerBilling->due_amount = $this->normalizeValue($this->due_amount);
-            $customerBilling->additional_charge = $this->normalizeValue($this->additional_charge);
-            $customerBilling->discount = $this->normalizeValue($this->discount);
-            $customerBilling->advance = $this->normalizeValue($this->advance);
-            $customerBilling->vat = $this->normalizeValue($this->vat);
-            $customerBilling->auto_disable = $this->auto_disable ?? 1;
-            $customerBilling->auto_disable_date = $this->auto_disable_date ?? null;
-            $customerBilling->auto_disable_month = $this->auto_disable_month;
-            $customerBilling->total_amount = $this->total_amount;
-            $customerBilling->due_amount = $this->total_amount;
-            $customerBilling->save();
-
-            // create Official information table record
-            $customerOfficial = new OfficialInfo;
-            $customerOfficial->customer_office_unique_id = $customer->customer_unique_id;
-            $customerOfficial->billing_type = $this->billing_type;
-            $customerOfficial->connection_type = $this->connection_type;
-            $customerOfficial->connectivity_type = $this->connectivity_type;
-            $customerOfficial->client_type = $this->client_type;
-            $customerOfficial->distribution_location = $this->distribution_location;
-            $customerOfficial->description = $this->description;
-            $customerOfficial->note = $this->note;
-            $customerOfficial->security_deposit = $this->normalizeValue($this->security_deposit);
-            $customerOfficial->connected_by = $this->connected_by;
-            $customerOfficial->save();
-
-            // Commit transaction if all goes well
-            DB::commit();
+                // Last, so that a router failure undoes the local records.
+                $customer->createOnRouter(disabled: true);
+            });
 
             flash()->success('Customer created successfully!');
 
@@ -639,19 +505,124 @@ class NewCustomer extends Component
 
             return redirect('/customers');
 
-        } catch (\Exception $e) {
-            // Rollback transaction if any error occurs
-            DB::rollBack();
-
+        } catch (\Throwable $e) {
             // Delete the image if it was saved
-            // if (Storage::disk('public')->exists($path)) {
-            //     Storage::disk('public')->delete($path);
-            // }
             if (file_exists(public_path($path))) {
                 unlink(public_path($path));
             }
+            \Log::error('Creating customer failed: '.$e->getMessage());
             flash()->error('Error: '.$e->getMessage());
         }
+    }
+
+    private function storeCustomer(string $newId, ?string $photoPath): CustomersInfo
+    {
+        $pppUser = null;
+        if ($this->router_name) {
+            // The same user name may exist on several routers, each for a different customer.
+            $pppUser = PPPSecrets::firstOrNew([
+                'router_name' => $this->router_name,
+                'username' => ($this->username != '') ? $this->username : $this->queue_name,
+            ]);
+
+            if ($pppUser->exists && CustomersInfo::where('ppp_user_id', $pppUser->id)->exists()) {
+                throw new \RuntimeException('This PPP user is already linked to a customer.');
+            }
+
+            $pppUser->status = 'pending'; // created disabled on the router
+            $pppUser->password = (string) $this->password;
+            $pppUser->service = $this->service;
+            $pppUser->profile = ($this->profile != '') ? $this->profile : $this->interface;
+            $pppUser->bandwidth = $this->bandwidth;
+            $pppUser->comment = $this->comment;
+            $pppUser->caller_id = $this->caller_id;
+            $pppUser->ppp_remote_ip = ($this->ppp_remote_ip != '') ? $this->ppp_remote_ip : $this->ip_address;
+            $pppUser->save();
+        }
+
+        $customer = new CustomersInfo;
+        if (auth()->user()->hasRole('Reseller')) {
+            $customer->reseller_id = auth()->user()->reseller->id;
+            $customer->status = 'pending';
+        }
+        $customer->customer_unique_id = $newId;
+        $customer->customer_name = $this->customer_name;
+        $customer->email = $this->email;
+        $customer->identification_no = $this->identification_no;
+        $customer->photo_url = $photoPath;
+        $customer->mobile = '88'.$this->mobile;
+        $customer->alternative_mobile = '88'.$this->alternative_mobile;
+        $customer->profession = $this->profession;
+        $customer->ppp_user_id = $pppUser?->id;
+        $customer->connection_date = $this->connection_date;
+
+        // Get package_id based on selected package name and router
+        $assignedPackageId = null;
+        if ($this->package_name) {
+            if (auth()->user()->hasRole('Reseller')) {
+                $reseller = auth()->user()->reseller;
+                $pkg = PackageList::where('package', $this->package_name)
+                    ->where(function ($q) use ($reseller) {
+                        $q->whereIn('id', $reseller->assignedPackages->pluck('id'))
+                            ->orWhere('reseller_id', $reseller->id);
+                    })->first();
+                $assignedPackageId = $pkg?->id;
+            } else {
+                $pkg = PackageList::where('package', $this->package_name)
+                    ->where('router_name', ! empty($this->router_name) ? $this->router_name : null);
+                $assignedPackageId = $pkg->first()?->id;
+            }
+        }
+        $customer->package_id = $assignedPackageId;
+
+        $customer->save();
+
+        foreach ($this->address as $key => $value) {
+            // for each address field, create a new record
+            $customerAddress = new CustomersAddress;
+            $customerAddress->customer_address_unique_id = $customer->customer_unique_id;
+            $customerAddress->label_name = $key;
+
+            // input type should be fetched from the address field table
+            $inputType = AddressField::where('label', $key)->first();
+            if ($inputType) {
+                $customerInputType = 'input_type_'.$inputType->input_type;
+                $customerAddress->$customerInputType = $value;
+            }
+            $customerAddress->save();
+        }
+
+        $customerBilling = new BillingInfo;
+        $customerBilling->customer_bill_unique_id = $customer->customer_unique_id;
+        $customerBilling->billing_type = $this->billing_type;
+        $customerBilling->monthly_rent = $this->normalizeValue($this->monthly_rent);
+        $customerBilling->due_amount = $this->normalizeValue($this->due_amount);
+        $customerBilling->additional_charge = $this->normalizeValue($this->additional_charge);
+        $customerBilling->discount = $this->normalizeValue($this->discount);
+        $customerBilling->advance = $this->normalizeValue($this->advance);
+        $customerBilling->vat = $this->normalizeValue($this->vat);
+        $customerBilling->auto_disable = $this->auto_disable ?? 1;
+        $customerBilling->auto_disable_date = $this->auto_disable_date ?? null;
+        $customerBilling->auto_disable_month = $this->auto_disable_month;
+        $customerBilling->total_amount = $this->total_amount;
+        $customerBilling->due_amount = $this->total_amount;
+        $customerBilling->save();
+
+        // create Official information table record
+        $customerOfficial = new OfficialInfo;
+        $customerOfficial->customer_office_unique_id = $customer->customer_unique_id;
+        $customerOfficial->billing_type = $this->billing_type;
+        $customerOfficial->connection_type = $this->connection_type;
+        $customerOfficial->connectivity_type = $this->connectivity_type;
+        $customerOfficial->client_type = $this->client_type;
+        $customerOfficial->distribution_location = $this->distribution_location;
+        $customerOfficial->description = $this->description;
+        $customerOfficial->note = $this->note;
+        $customerOfficial->security_deposit = $this->normalizeValue($this->security_deposit);
+        $customerOfficial->connected_by = $this->connected_by;
+        $customerOfficial->save();
+
+        return $customer;
     }
 
     private function normalizeValue($value)

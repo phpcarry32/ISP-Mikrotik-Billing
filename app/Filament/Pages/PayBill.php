@@ -132,33 +132,9 @@ class PayBill extends Page
             ->first();
 
         if ($pbGateway) {
-            $trxId = 'PB_' . $this->customer->id . '_' . time();
-            $callbackUrl = route('payment.paybridge.callback', ['gateway' => $this->paymentMethod]);
-
-            session([
-                'paybridge_customer_id' => $this->customer->id,
-                'paybridge_customer_unique_id' => $this->customer->customer_unique_id,
-                'paybridge_amount' => (float)$this->amount,
-                'paybridge_trx' => $trxId,
-                'paybridge_gateway' => $this->paymentMethod,
-            ]);
-
-            $payload = [
-                'amount'         => (float) $this->amount,
-                'transaction_id' => $trxId,
-                'currency'       => 'BDT',
-                'payer_reference'=> $this->customer->customer_unique_id,
-                'customer_name'  => $this->customer->customer_name ?: 'Customer',
-                'customer_email' => $this->customer->email ?: 'customer@isp.local',
-                'customer_phone' => $this->customer->mobile ?: '01700000000',
-                'callback_url'   => $callbackUrl,
-                'success_url'    => $callbackUrl,
-                'fail_url'       => $callbackUrl,
-                'cancel_url'     => $callbackUrl,
-            ];
-
             try {
-                $response = \PayBridge\Payment\Facades\PayBridge::driver($this->paymentMethod)->pay($payload);
+                $response = app(\App\Services\GatewayPaymentService::class)
+                    ->start($this->customer, (float) $this->amount, $this->paymentMethod, 'portal');
 
                 if (! empty($response['success']) && ! empty($response['redirect_url'])) {
                     return redirect()->away($response['redirect_url']);
@@ -168,7 +144,7 @@ class PayBill extends Page
                 if (! empty($response['success']) && $this->paymentMethod === 'bangla_qr' && ! empty($response['qr_image_url'])) {
                     session([
                         'bangla_qr_image'  => $response['qr_image_url'],
-                        'bangla_qr_trx'    => $response['transaction_id'] ?? $trxId,
+                        'bangla_qr_trx'    => $response['transaction_id'] ?? $response['intent']->reference,
                         'bangla_qr_amount' => (float) $this->amount,
                     ]);
                     return redirect()->route('filament.portal.pages.pay-bill')
@@ -187,10 +163,7 @@ class PayBill extends Page
 
         // Fallback to legacy routes if legacy code is used
         $routeParams = ['amount' => $this->amount];
-        $host = request()->getHost();
-        $isLocal = str_ends_with($host, '.test') || str_ends_with($host, '.local') || $host === 'localhost' || $host === '127.0.0.1';
-
-        if ($isLocal) {
+        if (app()->environment('local', 'testing')) {
             $routeParams['mock'] = 'true';
         }
 

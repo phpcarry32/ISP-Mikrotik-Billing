@@ -17,6 +17,8 @@
             </div>
         </header>
 
+        @include('network.partials.olt-status')
+
         <div class="card card-outline card-info shadow-xs">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
                 <h2 class="card-title text-info fs-6 fw-bold mb-0">
@@ -43,7 +45,7 @@
                             @forelse($ports as $port)
                                 <tr>
                                     <td>
-                                        <span class="fw-bold text-dark font-monospace">{{ $port->frame_slot_port }}</span>
+                                        <a href="{{ route('network.pons.show', $port) }}" class="fw-bold text-dark font-monospace text-decoration-none" wire:navigate>{{ $port->frame_slot_port }}</a>
                                         @if($port->port_name)
                                             <div class="small text-muted">{{ $port->port_name }}</div>
                                         @endif
@@ -81,7 +83,7 @@
                                         </div>
                                     </td>
                                     <td>
-                                        <small class="fw-bold text-dark">{{ $port->tx_power ? $port->tx_power . ' dBm' : '+2.5 dBm' }}</small>
+                                        <small class="fw-bold text-dark">{{ $port->tx_power ? $port->tx_power . ' dBm' : '—' }}</small>
                                     </td>
                                 </tr>
                             @empty

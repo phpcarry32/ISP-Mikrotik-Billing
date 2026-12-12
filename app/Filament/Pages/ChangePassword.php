@@ -43,11 +43,13 @@ class ChangePassword extends Page
 
     public function save(): void
     {
+        $this->mount(); // the page may have been switched off since it was opened
         $this->success = false;
 
         $this->validate([
             'currentPassword' => 'required|string',
-            'newPassword' => 'required|string|min:6|max:64',
+            // mtQuote() drops control characters, which would leave the router with a different password.
+            'newPassword' => ['required', 'string', 'min:6', 'max:64', 'not_regex:/[\x00-\x1F\x7F]/'],
             'confirmPassword' => 'required|same:newPassword',
         ], [
             'confirmPassword.same' => 'The confirmation password does not match.',
@@ -70,8 +72,11 @@ class ChangePassword extends Page
         }
 
         try {
-            app(\App\Http\Controllers\MikrotikController::class)->updatePPPSecret($user->router_name, $user->username, 'password', $this->newPassword);
-        } catch (\Exception $e) {
+            // A self-registered account has no router until staff assign one.
+            if (! empty($user->router_name)) {
+                app(\App\Http\Controllers\MikrotikController::class)->updatePPPSecret($user->router_name, $user->username, 'password', $this->newPassword);
+            }
+        } catch (\Throwable $e) {
             \Log::error('ChangePassword router sync failed: '.$e->getMessage());
             $this->addError('newPassword', 'Failed to update password on the router. Please try again.');
 

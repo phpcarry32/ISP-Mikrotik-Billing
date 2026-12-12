@@ -34,6 +34,8 @@ class OltDevice extends Model
         'offline_onus',
     ];
 
+    protected $hidden = ['username', 'password', 'enable_password', 'snmp_community'];
+
     protected $casts = [
         'last_polled_at' => 'datetime',
         'password' => 'encrypted',

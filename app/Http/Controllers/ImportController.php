@@ -17,8 +17,17 @@ use Redirect;
 
 class ImportController extends Controller
 {
+    /** Imports write across every customer, so resellers never qualify. */
+    private function authorizeStaff(array $permissions): void
+    {
+        abort_if(auth()->user()?->reseller !== null, 403);
+        abort_unless(hasAccess(['Super Admin'], $permissions), 403);
+    }
+
     public function importForm(Request $request)
     {
+        $this->authorizeStaff(['create-customer', 'payment-collection', 'update-bill']);
+
         $data = null;
         if ($request->isMethod('post') && $request->file('file')) {
             $file = $request->file('file');
@@ -37,6 +46,10 @@ class ImportController extends Controller
 
     public function import(Request $request)
     {
+        // Creates customers and also overwrites existing ones, so both permissions are needed.
+        $this->authorizeStaff(['create-customer']);
+        $this->authorizeStaff(['edit-customer']);
+
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv',
         ]);
@@ -242,6 +255,8 @@ class ImportController extends Controller
 
     public function collectionForm(Request $request)
     {
+        $this->authorizeStaff(['payment-collection']);
+
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv',
         ]);
@@ -328,6 +343,8 @@ class ImportController extends Controller
 
     public function monthlyBillForm(Request $request)
     {
+        $this->authorizeStaff(['update-bill']);
+
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv',
         ]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Payment;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentIntent;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -49,8 +50,8 @@ class NagadPaymentController extends Controller
         ]);
 
         // Auto-detect local development to offer sandbox mock helper
-        $host = request()->getHost();
-        $isLocal = str_ends_with($host, '.test') || str_ends_with($host, '.local') || $host === 'localhost' || $host === '127.0.0.1';
+        // Decided by APP_ENV, never by the Host header, which the visitor controls.
+        $isLocal = app()->environment('local', 'testing');
 
         if ($isLocal && $request->has('mock')) {
             return response()->view('payment.mock_checkout', [
@@ -80,7 +81,7 @@ class NagadPaymentController extends Controller
 
         try {
             $merchantId = $config['merchant_id'];
-            $orderId = 'NGD_'.uniqid();
+            $orderId = PaymentIntent::start($customer, (float) $amount, 'nagad')->reference;
             $dateTime = now()->format('YmdHis');
 
             // 1. Initial Step: Post to payment-initializer (plaintext parameters)
@@ -202,6 +203,11 @@ class NagadPaymentController extends Controller
 
     public function callback(Request $request)
     {
+        // PayBridge's Nagad driver uses this same URL.
+        if (\App\Services\GatewayPaymentService::activeGateway('nagad')) {
+            return app(PayBridgePaymentController::class)->callback($request, 'nagad');
+        }
+
         // Nagad callback parameters
         $status = $request->query('status');
         $orderId = $request->query('order_id');
@@ -226,11 +232,11 @@ class NagadPaymentController extends Controller
                         if (isset($decryptedVerifyJson['status']) && $decryptedVerifyJson['status'] === 'Success') {
                             $amount = (float) $decryptedVerifyJson['amount'];
 
-                            // Resolve customer: prefer live auth session, fall back to session stored at initiation
-                            $customer = auth()->user()?->customer
-                                ?? \App\Models\CustomersInfo::find(session('nagad_customer_id'));
+                            // The order id in Nagad's encrypted reply says whose payment this is.
+                            $intent = PaymentIntent::findByReference('nagad', [$decryptedVerifyJson['orderId'] ?? null]);
+                            $customer = $intent?->customer;
 
-                            if ($customer) {
+                            if ($customer && abs($amount - (float) $intent->amount) < 0.01) {
                                 // Idempotency guard: prevent double-credit on callback replay
                                 if (\App\Models\CollectionSummary::where('transaction_id', $paymentRefId)->exists()) {
                                     Log::warning('Nagad duplicate callback blocked', [
@@ -243,7 +249,7 @@ class NagadPaymentController extends Controller
                                         ->with('info', 'This payment has already been processed.');
                                 }
 
-                                $this->paymentService->processSuccessPayment($customer, $amount, 'nagad', $paymentRefId);
+                                $this->paymentService->processSuccessPayment($customer, $amount, 'nagad', $paymentRefId, $intent);
                                 session()->forget(['nagad_customer_id', 'nagad_customer_unique_id']);
 
                                 return redirect()->route('filament.portal.pages.dashboard')

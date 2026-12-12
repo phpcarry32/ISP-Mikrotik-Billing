@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Blaze\Blaze;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -60,6 +61,15 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('viewLogViewer', function ($user = null) {
             return auth()->check() && hasAccess(['Super Admin'], ['all-customer']);
         });
+
+        // Page guards must also hold for Livewire actions on a page that is already open.
+        Livewire::addPersistentMiddleware([
+            \App\Http\Middleware\EnsureAdminAccess::class,
+            \App\Http\Middleware\EnsureHasAccess::class,
+            \App\Http\Middleware\EnsureUserIsReseller::class,
+            \App\Http\Middleware\RestrictToProfileIfNoPermissions::class,
+            \Spatie\Permission\Middleware\RoleMiddleware::class,
+        ]);
 
         // Optimize Livewire components in the specified directory
         Blaze::optimize()->in(resource_path('views/components'));

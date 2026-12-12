@@ -31,12 +31,16 @@
             <span class="badge text-bg-secondary">{{ $customer->customer_unique_id }}</span>
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
+            @if($canEdit)
             <button wire:click="openPackageModal" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-box-seam me-1"></i>{{ __('Change Package') }}
             </button>
+            @endif
+            @if($canPay)
             <button wire:click="openPaymentModal" class="btn btn-sm btn-success">
                 <i class="bi bi-cash-coin me-1"></i>{{ __('Record Payment') }}
             </button>
+            @endif
             <button wire:click="openTicketModal" class="btn btn-sm btn-outline-warning">
                 <i class="bi bi-ticket-detailed me-1"></i>{{ __('New Ticket') }}
             </button>
@@ -45,9 +49,11 @@
                 <span class="spinner-border spinner-border-sm me-1" wire:loading wire:target="runDiagnostics"></span>
                 {{ __('Run Diagnostics') }}
             </button>
+            @if($canEdit)
             <a href="{{ route('customers.edit', $customerId) }}" class="btn btn-sm btn-primary">
                 <i class="bi bi-pencil-square me-1"></i>{{ __('Edit Customer') }}
             </a>
+            @endif
         </div>
     </div>
 
@@ -330,10 +336,12 @@
                                     <th class="text-muted ps-3">{{ __('PPPoE Password') }}</th>
                                     <td>
                                         @if($ppp && $ppp->password)
-                                            <span class="me-2">{{ $showSecret ? $ppp->password : '••••••••' }}</span>
+                                            <span class="me-2">{{ $secretVisible ? $ppp->password : '••••••••' }}</span>
+                                            @if($canSeeSecret)
                                             <button type="button" wire:click="toggleSecret" class="btn btn-xs btn-outline-secondary py-0 px-1" title="Toggle password view">
-                                                <i class="bi {{ $showSecret ? 'bi-eye-slash' : 'bi-eye' }}"></i>
+                                                <i class="bi {{ $secretVisible ? 'bi-eye-slash' : 'bi-eye' }}"></i>
                                             </button>
+                                            @endif
                                         @else
                                             <span class="text-muted">---</span>
                                         @endif
@@ -417,7 +425,7 @@
                                 <span>{{ number_format($billing->advance ?? 0, 2) }}</span>
                             </li>
                         </ul>
-                        <button wire:click="openPaymentModal" class="btn btn-success w-100">
+                        <button wire:click="openPaymentModal" class="btn btn-success w-100" @disabled(! $canPay)>
                             <i class="bi bi-cash-stack me-1"></i>{{ __('Record Quick Collection') }}
                         </button>
                     </div>
@@ -511,7 +519,7 @@
                         <span class="spinner-border spinner-border-sm me-1" wire:loading wire:target="fetchMikrotikSession"></span>
                         {{ __('Refresh Session') }}
                     </button>
-                    @if($liveSession && empty($liveSession['isOffline']))
+                    @if($canDisconnect && $liveSession && empty($liveSession['isOffline']))
                         <button wire:click="disconnectSession" wire:confirm="Are you sure you want to disconnect this active session?" class="btn btn-sm btn-danger">
                             <i class="bi bi-power me-1"></i>{{ __('Disconnect Session') }}
                         </button>
@@ -550,10 +558,12 @@
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('PPP Password') }}</span>
                                     <span class="d-flex align-items-center gap-2">
-                                        <code>{{ $showSecret ? ($ppp->password ?? '••••••••') : '••••••••' }}</code>
-                                        <button wire:click="toggleSecret" type="button" class="btn btn-xs btn-outline-secondary p-0 px-1" title="{{ $showSecret ? __('Hide') : __('Show') }}">
-                                            <i class="bi bi-{{ $showSecret ? 'eye-slash' : 'eye' }}"></i>
+                                        <code>{{ $secretVisible ? ($ppp->password ?? '••••••••') : '••••••••' }}</code>
+                                        @if($canSeeSecret)
+                                        <button wire:click="toggleSecret" type="button" class="btn btn-xs btn-outline-secondary p-0 px-1" title="{{ $secretVisible ? __('Hide') : __('Show') }}">
+                                            <i class="bi bi-{{ $secretVisible ? 'eye-slash' : 'eye' }}"></i>
                                         </button>
+                                        @endif
                                     </span>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
@@ -836,9 +846,11 @@
                 <h3 class="card-title fs-6 mb-0 fw-bold">
                     <i class="bi bi-cpu me-2 text-secondary"></i>{{ __('Customer Equipment & Physical Installation') }}
                 </h3>
+                @if($canEquip)
                 <button type="button" wire:click="openAssignEquipmentModal" class="btn btn-sm btn-primary">
                     <i class="bi bi-plus-circle me-1"></i>{{ __('Assign Hardware / CPE') }}
                 </button>
+                @endif
             </div>
             <div class="card-body">
                 <!-- Assigned Hardware Items Table -->
@@ -912,7 +924,7 @@
                                             @endif
                                         </td>
                                         <td class="text-end pe-3">
-                                            @if($eq->status === 'active')
+                                            @if($canEquip && $eq->status === 'active')
                                                 <div class="btn-group btn-group-sm">
                                                     <button type="button" wire:click="returnEquipment({{ $eq->id }})" wire:confirm="{{ __('Return this equipment back into inventory stock?') }}" class="btn btn-outline-success" title="{{ __('Return to Stock') }}">
                                                         <i class="bi bi-arrow-return-left me-1"></i>{{ __('Return') }}

@@ -3,11 +3,14 @@
 namespace App\Livewire\Mikrotik;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\RouterList;
 use Livewire\Component;
 
 class QueueSetup extends Component
 {
+    use RequiresRouterSetupAccess;
+
     public string $selectedRouter = '';
 
     public string $activeTab = 'simple';
@@ -181,15 +184,25 @@ class QueueSetup extends Component
         }
     }
 
+    /**
+     * Router id of the queue shown on row $index. Only the API reports ids; a list position could
+     * point at another queue by now, so do not fall back to it.
+     */
+    private function queueId(array $list, int $index): string
+    {
+        return $list[$index]['.id'] ?? throw new \RuntimeException(__('Queues can only be reordered when the router is connected through its API port.'));
+    }
+
     public function moveUp(string $type, int $index): void
     {
+        $type = $type === 'simple' ? 'simple' : 'tree';
         $list = $type === 'simple' ? $this->simpleQueues : $this->queueTree;
-        if ($index <= 0) {
+        if ($index <= 0 || $index >= count($list)) {
             return;
         }
-        $id = $list[$index]['.id'];
-        $prevId = $list[$index - 1]['.id'];
         try {
+            $id = $this->queueId($list, $index);
+            $prevId = $this->queueId($list, $index - 1);
             app(MikrotikController::class)->moveItem($this->selectedRouter, '/queue '.$type, $id, $prevId);
             $this->loadData();
         } catch (\Exception $e) {
@@ -199,13 +212,14 @@ class QueueSetup extends Component
 
     public function moveDown(string $type, int $index): void
     {
+        $type = $type === 'simple' ? 'simple' : 'tree';
         $list = $type === 'simple' ? $this->simpleQueues : $this->queueTree;
-        if ($index >= count($list) - 1) {
+        if ($index < 0 || $index >= count($list) - 1) {
             return;
         }
-        $id = $list[$index]['.id'];
-        $nextNextId = $list[$index + 2]['.id'] ?? null;
         try {
+            $id = $this->queueId($list, $index);
+            $nextNextId = $index + 2 < count($list) ? $this->queueId($list, $index + 2) : null;
             app(MikrotikController::class)->moveItem($this->selectedRouter, '/queue '.$type, $id, $nextNextId);
             $this->loadData();
         } catch (\Exception $e) {

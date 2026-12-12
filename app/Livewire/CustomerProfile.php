@@ -14,9 +14,10 @@ use App\Models\RouterList;
 use App\Models\PackageList;
 use App\Models\InventoryItem;
 use App\Models\CustomerEquipment;
-use App\Services\MikrotikApiService;
+use App\Http\Controllers\MikrotikController;
 use Livewire\Component;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -25,13 +26,23 @@ use Carbon\Carbon;
 #[Layout('layouts.app')]
 class CustomerProfile extends Component
 {
+    private const VIEW = ['all-customer', 'view-customer', 'edit-customer'];
+    private const EDIT = ['edit-customer'];
+    private const PAY = ['payment-collection'];
+    private const NETWORK = ['edit-customer', 'mikrotik-user-edit'];
+    private const EQUIPMENT = ['edit-customer', 'manage-inventory'];
+    private const SECRET = ['edit-customer', 'customer-server-info'];
+
+    #[Locked]
     public $customerId;
+    #[Locked]
     public $customerUniqueId;
     public $activeTab = 'overview';
 
     // Diagnostic & Action states
     public $isDiagnosing = false;
     public $diagnosticLog = [];
+    #[Locked]
     public $showSecret = false;
 
     // Payment Modal State
@@ -74,27 +85,39 @@ class CustomerProfile extends Component
 
     public function mount($id)
     {
-        $this->customerId = $id;
+        $this->authorizeAccess(self::VIEW);
 
         try {
-            $this->customerUniqueId = Crypt::decrypt($id);
+            $id = Crypt::decrypt($id);
         } catch (DecryptException $e) {
-            $this->customerUniqueId = $id;
+            // The network pages link with the plain primary key.
         }
 
-        // Verify customer exists
-        $customer = CustomersInfo::where('customer_unique_id', $this->customerUniqueId)->first();
-        if (!$customer) {
-            // Also try by primary key or customer_unique_id directly
-            $customer = CustomersInfo::where('id', $this->customerUniqueId)->first();
-            if ($customer) {
-                $this->customerUniqueId = $customer->customer_unique_id;
-            }
+        $visible = fn () => CustomersInfo::visibleTo(auth()->user());
+        $customer = $visible()->where('customer_unique_id', $id)->first() ?? $visible()->where('id', $id)->first();
+        abort_unless($customer, 404, __('Customer not found'));
+
+        $this->customerUniqueId = $customer->customer_unique_id;
+        $this->customerId = Crypt::encrypt($customer->customer_unique_id);
+    }
+
+    /**
+     * Every action checks for itself: Livewire actions can be called without reopening the page.
+     */
+    private function can(array $permissions, bool $staffOnly = false): bool
+    {
+        $user = auth()->user();
+        $isReseller = $user && ($user->hasRole('Reseller') || $user->reseller);
+        if ($isReseller && ($staffOnly || ! $user->reseller?->isActive())) {
+            return false;
         }
 
-        if (!$customer) {
-            abort(404, __('Customer not found'));
-        }
+        return hasAccess(['Super Admin'], $permissions);
+    }
+
+    private function authorizeAccess(array $permissions, bool $staffOnly = false): void
+    {
+        abort_unless($this->can($permissions, $staffOnly), 403, 'Unauthorized action.');
     }
 
     public function setTab($tab)
@@ -110,6 +133,7 @@ class CustomerProfile extends Component
 
     public function toggleSecret()
     {
+        $this->authorizeAccess(self::SECRET, staffOnly: true);
         $this->showSecret = !$this->showSecret;
     }
 
@@ -118,6 +142,7 @@ class CustomerProfile extends Component
     // ─────────────────────────────────────────────────────────────────────────────
     public function openPaymentModal()
     {
+        $this->authorizeAccess(self::PAY);
         $customer = $this->getCustomerProperty();
         $this->paymentAmount = $customer->billing ? max(0, $customer->billing->due_amount) : 0;
         $this->paymentDiscount = 0;
@@ -132,9 +157,11 @@ class CustomerProfile extends Component
 
     public function submitPayment()
     {
+        $this->authorizeAccess(self::PAY);
         $this->validate([
             'paymentAmount' => 'required|numeric|min:0.01',
             'paymentDiscount' => 'nullable|numeric|min:0',
+            'paymentAutoDisableDate' => 'nullable|date',
         ]);
 
         $customer = $this->getCustomerProperty();
@@ -143,48 +170,17 @@ class CustomerProfile extends Component
             return;
         }
 
-        DB::beginTransaction();
         try {
-            $paid = (float) $this->paymentAmount;
-            $disc = (float) ($this->paymentDiscount ?: 0);
-            $currentDue = (float) $customer->billing->due_amount;
-            $newDue = max(0, $currentDue - ($paid + $disc));
-
-            // 1. Record in CollectionSummary
-            CollectionSummary::create([
-                'customer_collection_unique_id' => $customer->customer_unique_id,
-                'collection_date' => Carbon::now(),
-                'collection_amount' => $paid,
-                'discount' => $disc,
-                'collected_by' => auth()->user()->email ?? 'Admin',
-                'payment_status' => 'paid',
-                'month_year' => Carbon::now()->format('F Y'),
+            app(\App\Services\PaymentService::class)->recordManualCollection($customer, (float) $this->paymentAmount, [
+                'discount' => (float) ($this->paymentDiscount ?: 0),
+                'expire_date' => $this->paymentAutoDisableDate,
+                'collected_by' => auth()->user()->email,
             ]);
-
-            // 2. Update BillingInfo
-            $customer->billing->update([
-                'paid_amount' => (float)$customer->billing->paid_amount + $paid,
-                'paid_date' => Carbon::now(),
-                'due_amount' => $newDue,
-                'auto_disabled' => $this->paymentAutoDisableDate ?: $customer->billing->auto_disabled,
-            ]);
-
-            // 3. Log to LogTable
-            LogTable::create([
-                'table_name' => 'billing_infos',
-                'action' => 'payment_collected',
-                'record_id' => $customer->customer_unique_id,
-                'old_data' => json_encode(['due' => $currentDue]),
-                'new_data' => json_encode(['paid' => $paid, 'discount' => $disc, 'new_due' => $newDue]),
-                'user_id' => auth()->id() ?? 1,
-            ]);
-
-            DB::commit();
 
             $this->showPaymentModal = false;
             $this->dispatch('alert', ['type' => 'success', 'message' => 'Payment collected successfully.']);
         } catch (\Throwable $th) {
-            DB::rollBack();
+            report($th);
             $this->dispatch('alert', ['type' => 'error', 'message' => 'Payment failed: ' . $th->getMessage()]);
         }
     }
@@ -205,16 +201,22 @@ class CustomerProfile extends Component
             return;
         }
 
-        $router = RouterList::where('router_name', $customer->pppUser->router_name)->first();
-        if (!$router || empty($router->ip_address) || empty($router->user_name)) {
-            $this->sessionMessage = 'Gateway router credentials or IP address not properly configured.';
+        $router = RouterList::where('router_name', $customer->pppUser->router_name)->where('action', 'connected')->first();
+        if (!$router) {
+            $this->sessionMessage = 'Gateway router is not configured or not connected.';
             $this->isPollingSession = false;
             return;
         }
 
         try {
-            $api = new MikrotikApiService($router->ip_address, (int)($router->api_port ?: 8728), $router->user_name, $router->password, 3);
-            $actives = $api->executeCommand('/ppp/active/print', [], ['?name' => $customer->pppUser->username]);
+            $mikrotik = app(MikrotikController::class);
+            $actives = $mikrotik->singleRead(
+                $router->router_name,
+                '/ppp/active/print',
+                '/ppp active print without-paging terse where name='.$mikrotik->mtQuote($customer->pppUser->username),
+                ['name' => $customer->pppUser->username],
+                bypassCache: true,
+            );
 
             if (!empty($actives) && isset($actives[0])) {
                 $act = $actives[0];
@@ -241,26 +243,18 @@ class CustomerProfile extends Component
 
     public function disconnectSession()
     {
-        $customer = $this->getCustomerProperty();
-        if (!$customer->pppUser) return;
+        $this->authorizeAccess(self::NETWORK);
+        $secret = $this->getCustomerProperty()->pppUser;
+        if (!$secret || empty($secret->router_name)) return;
 
-        $router = RouterList::where('router_name', $customer->pppUser->router_name)->first();
-        if (!$router || empty($router->ip_address) || empty($router->user_name)) return;
-
-        try {
-            $api = new MikrotikApiService($router->ip_address, (int)($router->api_port ?: 8728), $router->user_name, $router->password, 4);
-            $actives = $api->executeCommand('/ppp/active/print', [], ['?name' => $customer->pppUser->username]);
-
-            if (!empty($actives) && isset($actives[0]['.id'])) {
-                $api->executeCommand('/ppp/active/remove', ['.id' => $actives[0]['.id']]);
-                $this->dispatch('alert', ['type' => 'success', 'message' => 'Active PPPoE session disconnected successfully.']);
-                $this->fetchMikrotikSession();
-            } else {
-                $this->dispatch('alert', ['type' => 'info', 'message' => 'User has no active session to disconnect.']);
-            }
-        } catch (\Throwable $th) {
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'Disconnect failed: ' . $th->getMessage()]);
+        $result = app(MikrotikController::class)->kickPppActiveSession($secret->router_name, $secret->username);
+        if (!$result['status']) {
+            $this->dispatch('alert', ['type' => 'error', 'message' => 'Disconnect failed: ' . $result['message']]);
+            return;
         }
+
+        $this->dispatch('alert', ['type' => 'success', 'message' => 'Active PPPoE session disconnected successfully.']);
+        $this->fetchMikrotikSession();
     }
 
     // ─────────────────────────────────────────────────────────────────────────────
@@ -346,7 +340,7 @@ class CustomerProfile extends Component
                 $this->diagnosticLog[] = [
                     'type' => 'success',
                     'time' => now()->format('H:i:s'),
-                    'message' => 'Gateway router ' . $router->router_name . ' (' . $router->ip_address . ') is reachable.',
+                    'message' => 'Gateway router ' . $router->router_name . ' is configured.', // not contacted here
                 ];
             } else {
                 $this->diagnosticLog[] = [
@@ -400,8 +394,22 @@ class CustomerProfile extends Component
     // ─────────────────────────────────────────────────────────────────────────────
     // CHANGE PACKAGE LOGIC
     // ─────────────────────────────────────────────────────────────────────────────
+    /**
+     * Resellers may only sell the packages assigned to them or created by them.
+     */
+    private function packages()
+    {
+        $reseller = auth()->user()->reseller;
+
+        return PackageList::when($reseller, fn ($query) => $query->where(function ($q) use ($reseller) {
+            $q->whereIn('id', $reseller->assignedPackages->pluck('id'))
+                ->orWhere('reseller_id', $reseller->id);
+        }));
+    }
+
     public function openPackageModal()
     {
+        $this->authorizeAccess(self::EDIT);
         $customer = $this->getCustomerProperty();
         $this->selectedPackageId = $customer->package_id ?? '';
         $this->packageNote = '';
@@ -415,14 +423,29 @@ class CustomerProfile extends Component
 
     public function submitPackageChange()
     {
+        $this->authorizeAccess(self::EDIT);
         $this->validate([
             'selectedPackageId' => 'required|exists:package_lists,id',
         ]);
 
         $customer = $this->getCustomerProperty();
-        $newPackage = PackageList::find($this->selectedPackageId);
-        if (!$newPackage) return;
+        $newPackage = $this->packages()->find($this->selectedPackageId);
+        abort_unless($newPackage, 403, 'Unauthorized action.');
 
+        try {
+            $this->changePackage($customer, $newPackage);
+        } catch (\Throwable $e) {
+            \Log::error('Package change for '.$customer->customer_unique_id.' failed: '.$e->getMessage());
+            $this->dispatch('alert', ['type' => 'error', 'message' => 'Package was not changed: ' . $e->getMessage()]);
+            return;
+        }
+
+        $this->showPackageModal = false;
+        $this->dispatch('alert', ['type' => 'success', 'message' => 'Customer package updated successfully.']);
+    }
+
+    private function changePackage(CustomersInfo $customer, PackageList $newPackage): void
+    {
         DB::transaction(function () use ($customer, $newPackage) {
             $oldPackageId = $customer->package_id;
             $customer->update([
@@ -436,45 +459,36 @@ class CustomerProfile extends Component
                 ]);
             }
 
-            // Sync with MikroTik PPP profile if router is connected
-            if ($customer->pppUser) {
-                $customer->pppUser->update([
-                    'profile' => $newPackage->package ?? $newPackage->plan_label,
-                ]);
-
-                // Try pushing to router if active
-                $router = RouterList::where('router_name', $customer->pppUser->router_name)->first();
-                if ($router && !empty($router->ip_address) && !empty($router->user_name)) {
-                    try {
-                        $api = new MikrotikApiService($router->ip_address, (int)($router->api_port ?: 8728), $router->user_name, $router->password, 4);
-                        if ($api->connect()) {
-                            $api->comm('/ppp/secret/set', [
-                                '.id' => $customer->pppUser->username,
-                                'profile' => $newPackage->package ?? $newPackage->plan_label,
-                            ]);
-                            $api->disconnect();
-                        }
-                    } catch (\Throwable $e) {
-                        // Logged or handled gracefully without disrupting DB change
-                    }
-                }
-            }
-
+            // record_id is numeric and the data columns are JSON
             LogTable::create([
-                'record_id' => $customer->customer_unique_id,
+                'record_id' => $customer->id,
                 'action' => 'Package Changed',
                 'table_name' => 'customers_infos',
-                'old_data' => 'Package ID: ' . $oldPackageId,
-                'new_data' => 'Package: ' . $newPackage->plan_label . ' (Price: ' . $newPackage->price . '). Note: ' . $this->packageNote,
+                'old_data' => json_encode(['package_id' => $oldPackageId]),
+                'new_data' => json_encode(['package' => $newPackage->plan_label ?? $newPackage->package, 'price' => $newPackage->price, 'note' => $this->packageNote], JSON_UNESCAPED_UNICODE),
+                'user_id' => auth()->id(),
             ]);
-        });
 
-        $this->showPackageModal = false;
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Customer package updated successfully.']);
+            // A static customer has a queue, not a PPP profile.
+            $secret = $customer->pppUser;
+            if (! $secret || $secret->service === 'static') {
+                return;
+            }
+
+            $profile = $newPackage->package ?? $newPackage->plan_label;
+            $secret->update(['profile' => $profile]);
+
+            // Last, so that a refusal by the router undoes the change. A suspended customer sits on
+            // the expired profile; enabling them applies the new one.
+            if (! empty($secret->router_name) && ! in_array($customer->status, ['disable', 'inactive'], true)) {
+                app(MikrotikController::class)->updatePPPSecret($secret->router_name, $secret->username, 'profile', $profile);
+            }
+        });
     }
 
     public function openAssignEquipmentModal()
     {
+        $this->authorizeAccess(self::EQUIPMENT, staffOnly: true);
         $this->resetValidation();
         $this->reset([
             'selectedInventoryItemId', 'equipmentDeviceName', 'equipmentSerial', 
@@ -498,7 +512,9 @@ class CustomerProfile extends Component
 
     public function saveAssignEquipment()
     {
+        $this->authorizeAccess(self::EQUIPMENT, staffOnly: true);
         $this->validate([
+            'selectedInventoryItemId' => 'nullable|exists:inventory_items,id',
             'equipmentDeviceName' => 'required|string|max:191',
             'equipmentSerial' => 'nullable|string|max:100',
             'equipmentMac' => 'nullable|string|max:100',
@@ -542,9 +558,19 @@ class CustomerProfile extends Component
         $this->dispatch('alert', ['type' => 'success', 'message' => 'Equipment assigned to customer successfully.']);
     }
 
+    /**
+     * Equipment still in service with this customer; nothing else may be returned or written off here.
+     */
+    private function activeEquipment(int $equipmentId): CustomerEquipment
+    {
+        $this->authorizeAccess(self::EQUIPMENT, staffOnly: true);
+
+        return $this->getCustomerProperty()->activeEquipments()->findOrFail($equipmentId);
+    }
+
     public function returnEquipment(int $equipmentId)
     {
-        $eq = CustomerEquipment::findOrFail($equipmentId);
+        $eq = $this->activeEquipment($equipmentId);
         $eq->update([
             'status' => 'returned',
             'return_date' => now(),
@@ -563,7 +589,7 @@ class CustomerProfile extends Component
 
     public function markEquipmentDamaged(int $equipmentId)
     {
-        $eq = CustomerEquipment::findOrFail($equipmentId);
+        $eq = $this->activeEquipment($equipmentId);
         $eq->update([
             'status' => 'damaged',
             'return_date' => now(),
@@ -574,7 +600,9 @@ class CustomerProfile extends Component
 
     public function getCustomerProperty()
     {
-        return CustomersInfo::with([
+        $this->authorizeAccess(self::VIEW);
+
+        return CustomersInfo::visibleTo(auth()->user())->with([
             'billing',
             'package',
             'pppUser',
@@ -583,7 +611,15 @@ class CustomerProfile extends Component
             'primaryOnu.ponPort',
             'oltOnus.device',
             'reseller',
-        ])->where('customer_unique_id', $this->customerUniqueId)->first();
+        ])->where('customer_unique_id', $this->customerUniqueId)->firstOrFail();
+    }
+
+    /**
+     * Whether a log text is about this customer: "T100" must not match "T1001".
+     */
+    private function mentionsCustomer(?string $text): bool
+    {
+        return preg_match('/(?<![\w-])'.preg_quote($this->customerUniqueId, '/').'(?![\w-])/u', (string) $text) === 1;
     }
 
     public function render()
@@ -599,18 +635,20 @@ class CustomerProfile extends Component
 
         // Support tickets
         $tickets = SupportTicket::where('customer_unique_id', $this->customerUniqueId)
-            ->orWhere('ppp_username', $customer->pppUser->username ?? '---')
             ->latest()
             ->take(15)
             ->get();
 
         // Activity Logs
-        $logs = LogTable::where('record_id', $this->customerUniqueId)
+        $logs = LogTable::where(fn ($q) => $q->where('table_name', 'customers_infos')->where('record_id', $customer->id))
             ->orWhere('old_data', 'like', '%' . $this->customerUniqueId . '%')
             ->orWhere('new_data', 'like', '%' . $this->customerUniqueId . '%')
             ->latest()
-            ->take(15)
-            ->get();
+            ->take(100)
+            ->get()
+            ->filter(fn ($log) => ($log->table_name === 'customers_infos' && (int) $log->record_id === $customer->id)
+                || $this->mentionsCustomer($log->old_data . ' ' . $log->new_data))
+            ->take(15);
 
         // Chart Data: Last 6 months collections summary
         $monthlyChartData = [
@@ -631,13 +669,18 @@ class CustomerProfile extends Component
         ];
 
         // Packages list for Change Package modal
-        $packages = PackageList::orderBy('plan_label')->get();
+        $packages = $this->packages()->orderBy('plan_label')->get();
 
         // Notification Logs
         $notifications = DB::table('notification_logs')
+            ->where(fn ($q) => $q->where('message', 'like', '%' . $this->customerUniqueId . '%')->orWhere('title', 'like', '%' . $this->customerUniqueId . '%'))
             ->latest()
-            ->take(20)
-            ->get();
+            ->take(100)
+            ->get()
+            ->filter(fn ($log) => $this->mentionsCustomer($log->title . ' ' . $log->message))
+            // Batch entries list other customers too, which is not for a reseller to see.
+            ->filter(fn ($log) => ! auth()->user()->reseller || str_starts_with($log->message, $this->customerUniqueId))
+            ->take(20);
 
         // User Login Logs
         $loginLogs = DB::table('user_login_logs')
@@ -659,6 +702,12 @@ class CustomerProfile extends Component
 
         return view('livewire.customer-profile', [
             'customer' => $customer,
+            'canEdit' => $this->can(self::EDIT),
+            'canPay' => $this->can(self::PAY),
+            'canEquip' => $this->can(self::EQUIPMENT, staffOnly: true),
+            'canDisconnect' => $this->can(self::NETWORK),
+            'canSeeSecret' => $canSeeSecret = $this->can(self::SECRET, staffOnly: true),
+            'secretVisible' => $canSeeSecret && $this->showSecret,
             'collections' => $collections,
             'tickets' => $tickets,
             'logs' => $logs,

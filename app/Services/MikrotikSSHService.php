@@ -29,11 +29,28 @@ class MikrotikSSHService
      */
     public function executeCommand(string $command): string
     {
-        try {
-            return (string) $this->ssh->exec($command);
-        } catch (\RuntimeException $e) {
-            return 'Error: '.$e->getMessage();
+        return $this->run($command);
+    }
+
+    /**
+     * Run a command and throw if the router did not finish it.
+     *
+     * phpseclib returns false for a dead session and partial output on timeout;
+     * neither may be mistaken for the empty output RouterOS gives on success.
+     */
+    protected function run(string $command): string
+    {
+        $output = $this->ssh->exec($command);
+
+        if ($this->ssh->isTimeout()) {
+            throw new Exception('SSH error: the router did not answer in time.');
         }
+
+        if (! is_string($output)) {
+            throw new Exception('SSH error: the connection to the router was lost.');
+        }
+
+        return $output;
     }
 
     /**
@@ -70,7 +87,7 @@ class MikrotikSSHService
 
     public function executeCommandParsable(string $command): array
     {
-        $output = trim($this->ssh->exec($command));
+        $output = trim($this->run($command));
 
         if (empty($output)) {
             return [];
@@ -82,6 +99,11 @@ class MikrotikSSHService
 
         if (empty($output)) {
             return [];
+        }
+
+        // A rejected command answers with one line of text, not with data.
+        if (preg_match('/^(bad command name|expected |syntax error|no such|failure:|invalid |input does not match|not enough permissions|ambiguous value)/i', $output)) {
+            throw new Exception('MikroTik SSH Error: '.strtok($output, "\r\n"));
         }
 
         if ($this->isColonFormat($output)) {
@@ -209,7 +231,9 @@ class MikrotikSSHService
             if (preg_match('/^\s*(\d+)\s*(?:"([^"]+)"|([^\s]+))?/', $line, $m)) {
                 $entry['id'] = $m[1];
                 $entry['name'] = $m[2] ?? $m[3] ?? null;
-                $entry['status'] = str_contains($line, 'X') ? 'disable' : 'active';
+                // Flags sit between the index and the first key=value pair (or the comment).
+                $flags = preg_split('/\s[^\s=]+=|;;;/', $line, 2)[0];
+                $entry['status'] = str_contains($flags, 'X') ? 'disable' : 'active';
             }
 
             preg_match_all('/([^\s=]+)=("([^"]*)"|[^\s"].*?(?=\s+[^\s=]+=|$))/', $line, $matches, PREG_SET_ORDER);

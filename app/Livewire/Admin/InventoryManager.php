@@ -57,9 +57,15 @@ class InventoryManager extends Component
 
     public function mount()
     {
-        if (!hasAccess(['Super Admin', 'Admin'], ['manage-inventory', 'view-inventory', 'settings'])) {
-            // Authorized
+        // Every role the admin area admits may look at stock; changing it is narrower.
+        if (! hasAccess(['Super Admin', 'Admin', 'Product Manager', 'Accountant', 'Tech'], ['manage-inventory', 'view-inventory'])) {
+            abort(403);
         }
+    }
+
+    private function cannotManage(): bool
+    {
+        return abortIfNoAccess(['Super Admin', 'Admin'], ['manage-inventory'], 'You do not have permission to change inventory.');
     }
 
     public function updatingSearch()
@@ -79,6 +85,10 @@ class InventoryManager extends Component
 
     public function openCreateModal()
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $this->resetValidation();
         $this->reset([
             'editingItemId', 'name', 'item_code', 'brand', 'model', 
@@ -93,6 +103,10 @@ class InventoryManager extends Component
 
     public function openEditModal(int $id)
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $this->resetValidation();
         $item = InventoryItem::findOrFail($id);
         $this->editingItemId = $item->id;
@@ -113,6 +127,10 @@ class InventoryManager extends Component
 
     public function saveItem()
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $this->validate();
 
         if ($this->editingItemId) {
@@ -156,6 +174,10 @@ class InventoryManager extends Component
 
     public function openStockModal(int $id)
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $item = InventoryItem::findOrFail($id);
         $this->stockItemId = $item->id;
         $this->stockItemName = $item->name;
@@ -166,6 +188,10 @@ class InventoryManager extends Component
 
     public function updateStock()
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $this->validate([
             'stockAdjustment' => 'required|integer|min:1',
         ]);
@@ -187,6 +213,10 @@ class InventoryManager extends Component
 
     public function deleteItem(int $id)
     {
+        if ($this->cannotManage()) {
+            return;
+        }
+
         $item = InventoryItem::withCount('assignedEquipments')->findOrFail($id);
         if ($item->assigned_equipments_count > 0) {
             $this->dispatch('alert', ['type' => 'error', 'message' => 'Cannot delete item that has active or assigned customer equipments.']);

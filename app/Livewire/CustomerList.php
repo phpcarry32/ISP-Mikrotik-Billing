@@ -76,7 +76,7 @@ class CustomerList extends Component
 
         $statusFilter = ['pending', 'disable', 'free', 'inactive'];
 
-        $data = CustomersInfo::query()
+        $data = CustomersInfo::visibleTo(auth()->user())
             ->with(['billing', 'pppUser', 'customerAddress', 'official', 'package', 'reseller'])
             ->select('customers_infos.*');
 
@@ -131,7 +131,7 @@ class CustomerList extends Component
             ->addIndexColumn()
             ->addColumn('customer_identity', function ($row) {
                 $resellerBadge = $row->reseller_id && $row->reseller
-                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.$row->reseller->name.'</span>'
+                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.e($row->reseller->name).'</span>'
                     : '';
 
                 // Round avatar: photo if exists, else coloured initials
@@ -140,31 +140,31 @@ class CustomerList extends Component
                 $bgColor = $colors[abs(crc32($row->customer_unique_id)) % count($colors)];
 
                 if (! empty($row->photo_url)) {
-                    $avatar = '<img src="'.asset('storage/'.$row->photo_url).'" '
+                    $avatar = '<img src="'.e(asset('storage/'.$row->photo_url)).'" '
                         .'alt="'.e($row->customer_name).'" '
                         .'class="avatar avatar-2xl rounded-circle">';
                 } else {
                     $avatar = '<div class="avatar avatar-2xl rounded-circle d-flex align-items-center justify-content-center fw-bold text-white" style="background:'.$bgColor.';font-size:15px;">'
-                        .$initials.'</div>';
+                        .e($initials).'</div>';
                 }
 
                 return '<div class="d-flex align-items-center gap-2">'.
                     $avatar.
                     '<div>'.
-                    '<div class="fw-bold text-dark">'.$row->customer_name.
-                    (! empty($row->contact_person && $row->contact_person != '-') ? '<small class="text-muted"> ('.$row->contact_person.')</small>' : '').
+                    '<div class="fw-bold text-dark">'.e($row->customer_name).
+                    (! empty($row->contact_person && $row->contact_person != '-') ? '<small class="text-muted"> ('.e($row->contact_person).')</small>' : '').
                     $resellerBadge.
                     '</div>'.
 
                     '<div class="small">
-                        <span class="badge bg-secondary bg-opacity-10 text-secondary pe-2">'.$row->customer_unique_id.'</span> '.
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary pe-2">'.e($row->customer_unique_id).'</span> '.
 
                         (! empty($row->mobile)
-                            ? '<span class="text-muted"><i class="bi bi-telephone text-success"></i> '.$row->mobile.'</span> '
+                            ? '<span class="text-muted"><i class="bi bi-telephone text-success"></i> '.e($row->mobile).'</span> '
                             : '').
 
                         (! empty($row->contact_email)
-                            ? '<span class="text-muted"><i class="bi bi-envelope text-success"></i> '.$row->contact_email.'</span>'
+                            ? '<span class="text-muted"><i class="bi bi-envelope text-success"></i> '.e($row->contact_email).'</span>'
                             : '').
 
                     '</div>'.
@@ -195,7 +195,7 @@ class CustomerList extends Component
                        '</div>';
             })
             ->addColumn('connection_details', function ($row) {
-                return '<div class="mb-1 fw-bold text-dark"><i class="bi bi-person-fill"></i> '.($row->pppUser->username ?? 'N/A').'<span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 ms-1"><i class="bi bi-router-fill me-1"></i>'.($row->pppUser->router_name ?? 'N/A').'</span></div><div class="badge bg-success bg-opacity-10 text-dark border border-info border-opacity-25"><i class="bi bi-package me-1"></i>'.($row->package->package ?? 'N/A').'</span><span class="text-white px-1 py-0 fw-bold"><i class="bi bi-cash me-1"></i>'.($row->package->price ?? 'N/A').'</span></div>';
+                return '<div class="mb-1 fw-bold text-dark"><i class="bi bi-person-fill"></i> '.e($row->pppUser->username ?? 'N/A').'<span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 ms-1"><i class="bi bi-router-fill me-1"></i>'.e($row->pppUser->router_name ?? 'N/A').'</span></div><div class="badge bg-success bg-opacity-10 text-dark border border-info border-opacity-25"><i class="bi bi-package me-1"></i>'.e($row->package->package ?? 'N/A').'</span><span class="text-white px-1 py-0 fw-bold"><i class="bi bi-cash me-1"></i>'.($row->package->price ?? 'N/A').'</span></div>';
             })
             ->addColumn('billing_summary', function ($row) {
                 $bill = number_format($row->billing?->total_amount ?? 0, 2);
@@ -273,20 +273,8 @@ class CustomerList extends Component
 
                 return $btns.'</div>';
             })
-            ->rawColumns(['customer_identity', 'customers_address', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
+            ->rawColumns(['customer_identity', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
             ->make(true);
-    }
-
-    public function show(string $id)
-    {
-        $unique_id = decrypt($id);
-        $data = CustomersInfo::where('customer_unique_id', $unique_id)
-            ->join('billing_infos', 'customers_infos.customer_unique_id', '=', 'billing_infos.customer_bill_unique_id')
-            ->leftJoin('p_p_p_secrets', 'p_p_p_secrets.id', '=', 'customers_infos.ppp_user_id')
-            ->select('customers_infos.customer_unique_id', 'customers_infos.customer_name', 'billing_infos.*', 'p_p_p_secrets.username as username')
-            ->first();
-
-        return response()->json($data);
     }
 
     public function edit(string $id)
@@ -310,6 +298,15 @@ class CustomerList extends Component
         }
 
         $unique_id = decrypt($id);
+        $customer = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', $unique_id)->with('pppUser')->first();
+
+        if (! $customer) {
+            flash()->addError('Customer not found.');
+            $this->dispatch('customer-action-done');
+
+            return;
+        }
+
         $bill = BillingInfo::where('customer_bill_unique_id', $unique_id)->first();
 
         if (! $bill) {
@@ -327,16 +324,6 @@ class CustomerList extends Component
             if ($billGenerated) {
                 $bill->refresh();
                 flash()->addInfo('Customer bill generated successfully.');
-            }
-
-            $customer = CustomersInfo::where('customer_unique_id', $unique_id)->with('pppUser')->first();
-
-            if (! $customer) {
-                \DB::rollBack();
-                flash()->addError('Customer not found.');
-                $this->dispatch('customer-action-done');
-
-                return;
             }
 
             $customer->status = 'active';
@@ -359,36 +346,13 @@ class CustomerList extends Component
             if ($customer->pppUser) {
                 PPPSecrets::where('id', $customer->ppp_user_id)->update(['status' => 'active']);
 
-                if (! empty($customer->pppUser->router_name)) {
-                    app(MikrotikController::class)->enablePPPSecret(
-                        $unique_id,
-                        $customer->pppUser->router_name,
-                        $customer->pppUser->username
-                    );
-
-                    app(MikrotikController::class)->updatePPPSecret(
-                        $customer->pppUser->router_name,
-                        $customer->pppUser->username,
-                        'profile',
-                        $customer->pppUser->profile
-                    );
-
-                    // Remove active PPP session via pooled/cached controller (auto-invalidates cache)
-                    try {
-                        app(MikrotikController::class)->singleWrite(
-                            $customer->pppUser->router_name,
-                            '/ppp active remove [find name="'.$customer->pppUser->username.'"]'
-                        );
-                    } catch (\Exception $e) {
-                        // Active session may not exist — not a critical error
-                        \Log::debug('enableCustomer: active session removal skipped: '.$e->getMessage());
-                    }
-                }
+                // Enables the secret, restores its profile and resets the session; a refusal undoes everything above.
+                $customer->setRouterAccess(true);
             }
 
             \DB::commit();
             flash()->addSuccess($customer->pppUser ? 'Customer enabled successfully and PPP secret activated.' : 'Customer enabled successfully.');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \DB::rollBack();
             \Log::error('Failed to enable customer '.$unique_id.': '.$e->getMessage());
             flash()->addError('Failed to enable customer on router: '.$e->getMessage());
@@ -425,14 +389,20 @@ class CustomerList extends Component
     public function openBillModal($id)
     {
         $id = is_array($id) ? $id['id'] ?? $id : $id;
-        $this->editingBillId = $id;
 
-        $unique_id = decrypt($id);
-        $customer = CustomersInfo::where('customer_unique_id', $unique_id)
+        if (! hasAccess(['Super Admin'], ['update-bill'])) {
+            flash()->addError('Unauthorized action.');
+
+            return;
+        }
+
+        $customer = CustomersInfo::visibleTo(auth()->user())
+            ->where('customer_unique_id', decrypt($id))
             ->with(['billing', 'pppUser'])
             ->first();
 
         if ($customer) {
+            $this->editingBillId = $id;
             $this->bill_customer_name = $customer->customer_name;
             $this->bill_customer_unique_id = $customer->customer_unique_id;
             $this->bill_username = $customer->pppUser?->username ?? '';
@@ -459,8 +429,27 @@ class CustomerList extends Component
             return;
         }
 
+        $amount = 'nullable|numeric|min:0|max:99999999';
+        $this->validate([
+            'monthly_rent' => $amount,
+            'additional_charge' => $amount,
+            'discount' => $amount,
+            'advance' => $amount,
+            'vat' => $amount,
+        ]);
+
         try {
-            BillingInfo::where('customer_bill_unique_id', decrypt($this->editingBillId))->update([
+            $customer = CustomersInfo::visibleTo(auth()->user())
+                ->where('customer_unique_id', decrypt($this->editingBillId))
+                ->firstOrFail();
+            $bill = BillingInfo::where('customer_bill_unique_id', $customer->customer_unique_id)->firstOrFail();
+
+            // Totals come from the stored payment and due, not from values the browser sent back.
+            $this->previous_due = $bill->previous_due;
+            $this->bill_paid_amount = $bill->paid_amount;
+            $this->calculateBill();
+
+            $bill->update([
                 'monthly_rent' => $this->monthly_rent ?: 0,
                 'additional_charge' => $this->additional_charge ?: 0,
                 'discount' => $this->discount ?: 0,
@@ -497,7 +486,7 @@ class CustomerList extends Component
         }
         try {
             $decryptedId = decrypt($id);
-            $customerDelete = CustomersInfo::where('customer_unique_id', $decryptedId)->with('pppUser')->first();
+            $customerDelete = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', $decryptedId)->with('pppUser')->first();
 
             if (! $customerDelete) {
                 flash()->addError('Customer not found.');
@@ -509,23 +498,13 @@ class CustomerList extends Component
             try {
                 \DB::beginTransaction();
 
-                $pppUser = $customerDelete->pppUser;
-                if ($pppUser) {
-                    if (! empty($pppUser->router_name)) {
-                        app(MikrotikController::class)->removePPPSecret(
-                            $decryptedId,
-                            $pppUser->router_name,
-                            $pppUser->username
-                        );
-                    }
-                    $pppUser->delete();
-                }
-
+                $customerDelete->pppUser?->delete();
                 $customerDelete->delete();
+                $customerDelete->removeFromRouter(); // a refusal undoes the local delete
 
                 \DB::commit();
                 flash()->addSuccess('Customer deleted successfully.');
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 \DB::rollBack();
                 \Log::error('Failed to delete customer '.$decryptedId.': '.$e->getMessage());
                 flash()->addError('Failed to delete customer on router: '.$e->getMessage());
@@ -563,7 +542,7 @@ class CustomerList extends Component
 
         try {
             $unique_id = decrypt($id);
-            $customer = CustomersInfo::where('customer_unique_id', $unique_id)->with('pppUser')->first();
+            $customer = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', $unique_id)->with('pppUser')->first();
 
             if (! $customer) {
                 flash()->addError('Customer not found.');
@@ -600,7 +579,7 @@ class CustomerList extends Component
         }
 
         try {
-            $customers = CustomersInfo::whereHas('pppUser', function ($q) {
+            $customers = CustomersInfo::visibleTo(auth()->user())->whereHas('pppUser', function ($q) {
                 $q->whereNotNull('router_name')->where('router_name', '!=', '');
             })->with('pppUser')->get();
 
@@ -640,30 +619,33 @@ class CustomerList extends Component
         $user = $customer->pppUser;
         if (!$user || empty($user->router_name)) return;
 
+        $mikrotik = app(MikrotikController::class);
         $router = $user->router_name;
         $name = $user->username;
-        $qName = app(MikrotikController::class)->mtQuote($name);
+        $qName = $mikrotik->mtQuote($name);
         $ip = $user->ppp_remote_ip ?: $user->ip_address;
-        $comment = $user->comment ?: '';
+        $qIp = $mikrotik->mtQuote($ip);
+        $qComment = $mikrotik->mtQuote($user->comment ?: '');
+        // A complimentary ("free") customer is connected like an active one.
+        $online = in_array($customer->status, ['active', 'free'], true);
 
         if ($user->service === 'pppoe') {
             // Check if secret exists on router
             $check = app(MikrotikController::class)->singleRead($router, '/ppp/secret/print', "ppp secret print without-paging terse where name=$qName", ['name' => $name], false);
             $exists = is_array($check) && count($check) > 0;
 
-            $pass = $user->password;
-            $prof = $user->profile;
-            $caller = $user->caller_id ?? '';
+            $values = 'password='.$mikrotik->mtQuote($user->password).' profile='.$mikrotik->mtQuote($user->profile)
+                ." comment=$qComment caller-id=".$mikrotik->mtQuote($user->caller_id ?? '').(! empty($ip) ? " remote-address=$qIp" : '');
 
             if (!$exists) {
-                $cmd = "/ppp secret add name=\"$name\" password=\"$pass\" service=\"pppoe\" profile=\"$prof\" comment=\"$comment\" caller-id=\"$caller\"" . (!empty($ip) ? " remote-address=\"$ip\"" : "") . " disabled=yes";
+                $cmd = "/ppp secret add name=$qName service=pppoe $values disabled=yes";
             } else {
-                $cmd = "/ppp secret set [find name=$qName] password=\"$pass\" profile=\"$prof\" comment=\"$comment\" caller-id=\"$caller\"" . (!empty($ip) ? " remote-address=\"$ip\"" : "");
+                $cmd = "/ppp secret set [find name=$qName] $values";
             }
             app(MikrotikController::class)->singleWrite($router, $cmd);
 
             // Restore status
-            if ($customer->status === 'active') {
+            if ($online) {
                 app(MikrotikController::class)->enablePPPSecret($customer->customer_unique_id, $router, $name);
             } elseif ($customer->status === 'disable') {
                 app(MikrotikController::class)->disablePPPSecret($customer->customer_unique_id, $router, $name);
@@ -675,18 +657,17 @@ class CustomerList extends Component
             $check = app(MikrotikController::class)->singleRead($router, '/queue/simple/print', "queue simple print without-paging terse where name=$qName", ['name' => $name], false);
             $exists = is_array($check) && count($check) > 0;
 
-            $limit = $user->bandwidth ?: '10M/10M';
-            $interface = $user->profile ?: '';
+            $values = "target=$qIp max-limit=".$mikrotik->mtQuote($user->bandwidth ?: '10M/10M')." comment=$qComment";
 
             if (!$exists) {
-                $cmd = "/queue simple add name=\"$name\" profile=\"$interface\" address=\"$ip\" max-limit=\"$limit\" comment=\"$comment\" disabled=yes";
+                $cmd = "/queue simple add name=$qName $values disabled=yes";
             } else {
-                $cmd = "/queue simple set [find name=$qName] profile=\"$interface\" address=\"$ip\" max-limit=\"$limit\" comment=\"$comment\"";
+                $cmd = "/queue simple set [find name=$qName] $values";
             }
             app(MikrotikController::class)->singleWrite($router, $cmd);
 
             // Restore status
-            app(MikrotikController::class)->toggleSimpleQueue($router, $name, $customer->status === 'active');
+            app(MikrotikController::class)->toggleSimpleQueue($router, $name, $online);
         }
     }
 }

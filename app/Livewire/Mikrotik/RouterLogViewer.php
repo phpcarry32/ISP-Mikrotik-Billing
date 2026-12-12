@@ -3,6 +3,7 @@
 namespace App\Livewire\Mikrotik;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\MainSiteData;
 use App\Models\MikrotikLog;
 use App\Models\RouterList;
@@ -12,7 +13,7 @@ use Livewire\WithPagination;
 
 class RouterLogViewer extends Component
 {
-    use WithPagination;
+    use RequiresRouterSetupAccess, WithPagination;
 
     public string $selectedRouter = '';
 
@@ -70,7 +71,14 @@ class RouterLogViewer extends Component
 
     public function clearOldLogs(): void
     {
-        $days = (int) MainSiteData::getValue('log_retention_days');
+        $days = (int) MainSiteData::getValue('log_retention_days', 30);
+        if ($days < 1) {
+            // "Older than 0 days" would delete every log.
+            flash()->warning(__('Set a log retention period of at least 1 day in Site Settings first. No logs were deleted.'));
+
+            return;
+        }
+
         app(MikrotikController::class)->pruneOldLogs($days, $this->selectedRouter ?: null);
         $this->dispatch('notify', message: "Logs older than {$days} days cleared.");
     }

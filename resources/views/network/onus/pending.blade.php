@@ -6,8 +6,8 @@
                     <i class="bi bi-person-plus-fill fs-5"></i>
                 </span>
                 <div>
-                    <h1 class="fs-4 fw-bold mb-0 text-dark">{{ __('Pending ONU Discovery & Registration') }}</h1>
-                    <p class="small text-muted mb-0">{{ __('Auto-detected optical endpoints awaiting customer ID and VLAN assignment') }}</p>
+                    <h1 class="fs-4 fw-bold mb-0 text-dark">{{ __('ONUs Without a Customer') }}</h1>
+                    <p class="small text-muted mb-0">{{ __('Recorded ONUs that are not linked to a customer yet') }}</p>
                 </div>
             </div>
             <div>
@@ -17,12 +17,7 @@
             </div>
         </header>
 
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show py-2 px-3 small" role="alert">
-                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
-                <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
+        @include('network.partials.olt-status')
 
         <div class="card card-outline card-danger shadow-xs">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
@@ -62,8 +57,8 @@
                                         <span class="badge bg-light text-dark border font-monospace">{{ $pOnu->frame_slot_port }} : ID {{ $pOnu->onu_id }}</span>
                                     </td>
                                     <td>
-                                        <span class="badge bg-success-subtle text-success border">
-                                            {{ $pOnu->rx_power ? $pOnu->rx_power . ' dBm' : '-19.5 dBm' }}
+                                        <span class="badge bg-light text-dark border">
+                                            {{ $pOnu->rx_power ? $pOnu->rx_power . ' dBm' : __('No reading') }}
                                         </span>
                                     </td>
                                     <td>
@@ -73,7 +68,7 @@
                                             <input type="text" name="customer_unique_id" class="form-control form-control-sm" placeholder="{{ __('Customer ID (e.g. CUST-1001)') }}" style="max-width: 220px;" required>
                                             <input type="text" name="vlan" class="form-control form-control-sm" placeholder="{{ __('VLAN') }}" style="max-width: 80px;" value="{{ $pOnu->vlan }}">
                                             <button type="submit" class="btn btn-sm btn-success fw-semibold px-3 py-1">
-                                                <i class="bi bi-link-45deg me-1"></i>{{ __('Bind & Activate') }}
+                                                <i class="bi bi-link-45deg me-1"></i>{{ __('Link Customer') }}
                                             </button>
                                         </form>
                                     </td>
@@ -83,7 +78,7 @@
                                     <td colspan="5" class="text-center py-5 text-muted">
                                         <i class="bi bi-shield-check fs-2 d-block mb-2 text-success"></i>
                                         <p class="mb-0 fw-semibold">{{ __('No pending unregistered ONUs.') }}</p>
-                                        <small class="text-muted">{{ __('All discovered optical terminal units are registered to customer profiles.') }}</small>
+                                        <small class="text-muted">{{ __('All recorded ONUs are linked to a customer.') }}</small>
                                     </td>
                                 </tr>
                             @endforelse

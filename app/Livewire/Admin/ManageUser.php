@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\User;
 use App\Rules\ValidPhoneDigits;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithoutUrlPagination;
@@ -29,6 +30,7 @@ class ManageUser extends Component
 
     public $password_confirmation;
 
+    #[Locked]
     public $userId;
 
     public $userRoles;
@@ -84,6 +86,8 @@ class ManageUser extends Component
         if (abortIfNoAccess(['Super Admin'], ['create-user'], 'You do not have permission to create users.')) {
             return;
         }
+        // A cancelled edit leaves its user id behind; without this the form would overwrite that user.
+        $this->reset(['user', 'userId', 'name', 'email', 'mobile', 'address', 'password', 'password_confirmation', 'roles']);
         $this->userRoles();
         $this->userType = 'Create New User';
         $this->confirmingUser = true;
@@ -96,7 +100,12 @@ class ManageUser extends Component
         }
 
         $targetUser = User::find($userId);
-        if ($targetUser && $targetUser->hasRole('Super Admin') && !auth()->user()->hasRole('Super Admin')) {
+        if (! $targetUser) {
+            flash()->error('User not found.');
+
+            return;
+        }
+        if ($targetUser->hasRole('Super Admin') && ! auth()->user()->hasRole('Super Admin')) {
             flash()->error('Only Super Admins can edit other Super Admins.');
 
             return;
@@ -107,11 +116,6 @@ class ManageUser extends Component
         $this->userType = 'Edit User';
         $this->userId = $userId;
         $this->user = $targetUser->makeHidden('password');
-        if (! $this->user) {
-            flash()->error('User not found.');
-
-            return;
-        }
         $this->name = $this->user->name;
         $this->email = $this->user->email;
         $this->mobile = $this->user->mobile ?? '880';
@@ -147,6 +151,10 @@ class ManageUser extends Component
     #[On('sweetalert:confirmed')]
     public function onConfirmed(array $payload): void
     {
+        if (abortIfNoAccess(['Super Admin'], ['delete-user'], 'You do not have permission to delete users.')) {
+            return;
+        }
+
         // Delete the user here
         $targetUser = User::find($this->userId);
         if ($targetUser && $targetUser->hasRole('Super Admin') && !auth()->user()->hasRole('Super Admin')) {
@@ -170,12 +178,19 @@ class ManageUser extends Component
 
     public function submitUser()
     {
+        $isEdit = (bool) $this->userId;
+
+        if (abortIfNoAccess(['Super Admin'], [$isEdit ? 'edit-user' : 'create-user'], 'You do not have permission to save users.')) {
+            return;
+        }
+
         $rules = [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email:rfc,dns|max:255|unique:users,email,'.$this->userId,
             'mobile' => ['nullable', 'string', new ValidPhoneDigits],
             'address' => 'nullable|string|max:255',
-            'roles' => 'required|exists:roles,name',
+            'roles' => 'required|array',
+            'roles.*' => 'string|exists:roles,name',
         ];
 
         // Conditionally apply password rules
@@ -189,32 +204,43 @@ class ManageUser extends Component
 
         $this->validate($rules);
 
-        if (in_array('Super Admin', $this->roles) && !auth()->user()->hasRole('Super Admin')) {
-            flash()->error('Only Super Admins can assign the Super Admin role.');
+        // Compare the stored roles, not the submitted text: MySQL matches "super admin" to "Super Admin".
+        $roles = Role::with('permissions')->where('guard_name', 'web')->whereIn('name', $this->roles)->get();
+        $existingUser = $isEdit ? User::findOrFail($this->userId) : null;
 
-            return;
-        }
-
-        if ($this->userId) {
-            $existingUser = User::find($this->userId);
-            if ($existingUser && $existingUser->hasRole('Super Admin') && !auth()->user()->hasRole('Super Admin')) {
+        if (! auth()->user()->hasRole('Super Admin')) {
+            if ($existingUser?->hasRole('Super Admin')) {
                 flash()->error('Only Super Admins can edit other Super Admins.');
+
+                return;
+            }
+
+            if ($roles->contains('name', 'Super Admin')) {
+                flash()->error('Only Super Admins can assign the Super Admin role.');
+
+                return;
+            }
+
+            // A newly given role may not carry permissions the signed-in user lacks.
+            $newPermissions = $roles->whereNotIn('id', $existingUser?->roles->modelKeys() ?? [])->flatMap->permissions;
+            if ($newPermissions->pluck('id')->diff(auth()->user()->getAllPermissions()->pluck('id'))->isNotEmpty()) {
+                flash()->error('You cannot assign a role with permissions you do not have.');
 
                 return;
             }
         }
 
-        User::updateOrCreate(
-            ['id' => $this->userId],
-            [
-                'name' => $this->name,
-                'email' => $this->email,
-                'mobile' => $this->mobile ?? null,
-                'address' => $this->address ?? null,
-                // 'password' => $this->password ? bcrypt($this->password) : null,
-                'password' => $this->userId && ! $this->password ? $this->user->password : bcrypt($this->password),
-            ]
-        )->syncRoles($this->roles);
+        $attributes = [
+            'name' => $this->name,
+            'email' => $this->email,
+            'mobile' => $this->mobile ?? null,
+            'address' => $this->address ?? null,
+        ];
+        if ($this->password) {
+            $attributes['password'] = bcrypt($this->password);
+        }
+
+        User::updateOrCreate(['id' => $this->userId], $attributes)->syncRoles($roles);
 
         $this->reset([
             'name',
@@ -229,7 +255,7 @@ class ManageUser extends Component
         $this->userType = null;
         $this->roles = [];
 
-        if ($this->userId) {
+        if ($isEdit) {
             flash()->success('User has been updated successfully.');
         } else {
             flash()->success('User has been created successfully.');

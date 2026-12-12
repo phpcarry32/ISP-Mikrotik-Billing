@@ -19,6 +19,17 @@ class RestrictToProfileIfNoPermissions
         if (Auth::check()) {
             $user = Auth::user();
 
+            // Resellers also use pages outside /reseller/*, so suspension has to apply here too.
+            if ($user->reseller && ! $user->reseller->isActive()) {
+                abort_if($request->expectsJson(), 403, 'Your reseller account is suspended.');
+
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->with('error', 'Your reseller account is suspended or not initialized.');
+            }
+
             // A user is considered to have permissions if they:
             // 1. are a Super Admin
             // 2. have any roles via Spatie

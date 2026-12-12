@@ -28,6 +28,8 @@
             </div>
         </header>
 
+        @include('network.partials.olt-status')
+
         {{-- Row 1: High-level KPI Info-Boxes --}}
         <div class="row g-2 mb-3">
             {{-- OLTs --}}
@@ -78,7 +80,7 @@
                             @if($offlineOnus > 0)
                                 <span class="text-danger fw-semibold"><i class="bi bi-x-circle-fill me-1"></i>{{ $offlineOnus }} {{ __('Offline') }}</span>
                             @else
-                                <span class="text-success fw-semibold"><i class="bi bi-check-all me-1"></i>{{ __('100% Online') }}</span>
+                                <span class="text-success fw-semibold"><i class="bi bi-check-all me-1"></i>{{ $totalOnus > 0 ? __('100% Online') : __('None recorded') }}</span>
                             @endif
                         </div>
                     </div>
@@ -192,7 +194,7 @@
                         </form>
                         <div class="small text-muted mt-2 d-flex align-items-center" style="font-size: 0.75rem;">
                             <i class="bi bi-info-circle text-info me-1.5 fs-6"></i>
-                            <span>{{ __('Shows real-time Rx/Tx power, laser state, OLT frame/slot/port, customer bill & Mikrotik status on one screen.') }}</span>
+                            <span>{{ __('Shows the stored Rx/Tx power and laser state, OLT frame/slot/port, customer bill & Mikrotik status on one screen.') }}</span>
                         </div>
                     </div>
                 </div>
@@ -296,8 +298,8 @@
                         @else
                             <div class="text-center py-4 text-muted">
                                 <i class="bi bi-shield-check text-success fs-3 d-block mb-1"></i>
-                                <span class="small fw-semibold text-success">{{ __('No active fiber or optical alarms.') }}</span>
-                                <p class="text-muted mb-0" style="font-size: 0.75rem;">{{ __('All optical levels within nominal boundaries.') }}</p>
+                                <span class="small fw-semibold text-success">{{ __('No active alarms recorded.') }}</span>
+                                <p class="text-muted mb-0" style="font-size: 0.75rem;">{{ __('Alarms are only raised from stored signal readings.') }}</p>
                             </div>
                         @endif
                     </div>

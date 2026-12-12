@@ -1,11 +1,10 @@
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 
-export default defineConfig(({ command, mode }) => {
-    const env = loadEnv(mode, process.cwd(), 'APP_');
-    const appPath = new URL(env.APP_URL || 'http://localhost').pathname.replace(/\/+$/, '');
+export default defineConfig(({ command }) => {
     return {
-        base: command === 'build' ? `${appPath}/build/` : '/',
+        // Relative, so one build works at a domain root and in a subfolder.
+        base: command === 'build' ? './' : '/',
         plugins: [
             laravel({
                 input: [

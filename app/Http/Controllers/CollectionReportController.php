@@ -36,6 +36,11 @@ class CollectionReportController extends Controller
                 'customer.customerAddress',
             ]);
 
+            $user = auth()->user();
+            if ($user->hasRole('Reseller') || $user->reseller) {
+                $query->whereHas('customer', fn ($q) => $q->withTrashed()->visibleTo($user));
+            }
+
             if ($request->filled('fromDate') && $request->filled('toDate')) {
                 $from = Carbon::parse($request->fromDate)->startOfDay();
                 $to = Carbon::parse($request->toDate)->endOfDay();
@@ -126,7 +131,6 @@ class CollectionReportController extends Controller
 
                     return $collectedBy;
                 })
-                ->rawColumns(['customers_address', 'ppp_secret'])
                 ->make(true);
         }
         $collectors = User::select('name', 'email')->get();

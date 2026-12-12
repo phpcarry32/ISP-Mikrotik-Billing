@@ -48,7 +48,7 @@ class OnuController extends Controller
 
     public function show(OltOnu $onu)
     {
-        $onu->load(['device', 'ponPort', 'customer.customerBill', 'customer.officialInfo', 'opticalHistories' => function ($q) {
+        $onu->load(['device', 'ponPort', 'customer.pppUser', 'opticalHistories' => function ($q) {
             $q->latest('checked_at')->take(30);
         }]);
 
@@ -68,9 +68,11 @@ class OnuController extends Controller
 
     public function checkSignal(OltOnu $onu)
     {
-        $device = $onu->device;
-        $driver = OltDriverManager::make($device);
-        $info = $driver->getOnuOpticalInfo($onu);
+        if (! $onu->device) {
+            return back()->with('error', 'The OLT of this ONU no longer exists.');
+        }
+
+        $info = OltDriverManager::make($onu->device)->getOnuOpticalInfo($onu);
 
         if ($info['success']) {
             $onu->update([
@@ -103,8 +105,11 @@ class OnuController extends Controller
 
     public function reboot(OltOnu $onu)
     {
-        $driver = OltDriverManager::make($onu->device);
-        $res = $driver->rebootOnu($onu);
+        if (! $onu->device) {
+            return back()->with('error', 'The OLT of this ONU no longer exists.');
+        }
+
+        $res = OltDriverManager::make($onu->device)->rebootOnu($onu);
 
         OltConfigJob::create([
             'olt_device_id' => $onu->olt_device_id,
@@ -129,14 +134,19 @@ class OnuController extends Controller
         $onu = OltOnu::findOrFail($validated['onu_id']);
         $customer = CustomersInfo::where('customer_unique_id', $validated['customer_unique_id'])->first();
 
+        if (! $customer) {
+            return back()->with('error', 'This customer was deleted.');
+        }
+
+        // This only links the records. The ONU is not configured on the OLT, so it is not "online".
         $onu->update([
             'customer_unique_id' => $customer->customer_unique_id,
-            'pppoe_username' => $customer->officialInfo->pppoe_username ?? null,
+            'pppoe_username' => $customer->pppUser?->username,
             'vlan' => $validated['vlan'] ?? $onu->vlan,
-            'status' => 'online',
+            'status' => $onu->status === 'unregistered' ? 'offline' : $onu->status,
         ]);
 
-        return back()->with('success', "ONU {$onu->sn} successfully linked with Customer {$customer->customer_name} ({$customer->customer_unique_id}).");
+        return back()->with('success', "ONU {$onu->sn} linked with customer {$customer->customer_name} ({$customer->customer_unique_id}) in billing. It was not configured on the OLT; do that on the OLT itself.");
 
     }
 }

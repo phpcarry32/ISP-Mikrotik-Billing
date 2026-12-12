@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Payment;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomersInfo;
-use App\Models\Invoice;
-use App\Services\PaymentService;
+use App\Services\GatewayPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use PayBridge\Payment\Facades\PayBridge;
 use PayBridge\Payment\Models\PaymentGatewaySetting;
 
 class QuickPayController extends Controller
@@ -46,11 +44,11 @@ class QuickPayController extends Controller
     /**
      * Initiate payment directly from QuickPay.
      */
-    public function initiate(Request $request)
+    public function initiate(Request $request, GatewayPaymentService $gateways)
     {
         $request->validate([
             'customer_unique_id' => 'required',
-            'amount' => 'required|numeric|min:1',
+            'amount' => 'required|numeric|min:1|max:99999999',
             'gateway' => 'required|string',
         ]);
 
@@ -62,33 +60,20 @@ class QuickPayController extends Controller
         $amount = (float) $request->amount;
         $gatewayCode = $request->gateway;
 
-        $orderId = 'QP_' . $customer->customer_unique_id . '_' . time();
-        $callbackUrl = route('payment.paybridge.callback.fallback', ['gateway' => $gatewayCode]);
-
-        session([
-            'paybridge_pending_payment' => [
-                'order_id' => $orderId,
-                'customer_id' => $customer->customer_unique_id,
-                'customer_db_id' => $customer->id,
-                'amount' => $amount,
-                'gateway' => $gatewayCode,
-                'source' => 'quick_pay',
-            ],
-        ]);
+        if (! GatewayPaymentService::activeGateway($gatewayCode)) {
+            return back()->with('error', 'পেমেন্ট গেটওয়েটি বর্তমানে সক্রিয় নয়।');
+        }
 
         try {
-            $paybridge = PayBridge::driver($gatewayCode);
-            $redirectUrl = $paybridge->initiate([
-                'order_id' => $orderId,
-                'amount' => $amount,
-                'currency' => 'BDT',
-                'customer_name' => $customer->customer_name ?? 'Valued Customer',
-                'customer_email' => $customer->email ?? 'customer@isp.net',
-                'customer_phone' => $customer->mobile ?? '',
-                'callback_url' => $callbackUrl,
-            ]);
+            $response = $gateways->start($customer, $amount, $gatewayCode, 'quick_pay');
 
-            return redirect()->away($redirectUrl);
+            if (! empty($response['success']) && ! empty($response['redirect_url'])) {
+                return redirect()->away($response['redirect_url']);
+            }
+
+            Log::error('QuickPay initiation refused: '.($response['message'] ?? 'unknown'), ['gateway' => $gatewayCode]);
+
+            return back()->with('error', 'পেমেন্ট গেটওয়েতে সংযোগ করা যাচ্ছে না।');
         } catch (\Throwable $e) {
             Log::error('QuickPay initiation failed: ' . $e->getMessage(), [
                 'customer' => $customer->customer_unique_id,
@@ -96,7 +81,7 @@ class QuickPayController extends Controller
                 'exception' => $e
             ]);
 
-            return back()->with('error', 'পেমেন্ট গেটওয়েতে সংযোগ করা যাচ্ছে না: ' . $e->getMessage());
+            return back()->with('error', 'পেমেন্ট গেটওয়েতে সংযোগ করা যাচ্ছে না।');
         }
     }
 

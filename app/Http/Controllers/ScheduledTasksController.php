@@ -11,8 +11,11 @@ use App\Models\PPPSecrets;
 use App\Models\RouterList;
 use App\Models\SmsTemplate;
 use App\Services\MikrotikSSHService;
+use App\Support\BillingCalendar;
 use Carbon\Carbon;
 use Codepagol\SmsBridge\Facades\SmsBridge;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ScheduledTasksController extends Controller
 {
@@ -163,27 +166,38 @@ class ScheduledTasksController extends Controller
 
         // "eta sudo bill generate korlei reset hbe, jodi age bill create hoye thake tahole reset hbe nh"
         if (! $currentSummaryExists) {
+            // The opening bill typed in when the customer was created may carry a discount.
+            $isOpeningBill = ! $billing->last_rollover_month
+                && ! PaymentSummary::where('customer_payment_unique_id', $customerUniqueId)->exists();
+            $discount = $isOpeningBill ? (float) $billing->discount : 0.00;
+
+            // Money already taken this month still counts once the bill exists.
+            $paidThisMonth = (float) CollectionSummary::where('customer_collection_unique_id', $customerUniqueId)
+                ->whereBetween('collection_date', [$currentMonthStart, Carbon::now()->endOfMonth()])
+                ->sum('collection_amount');
+
             PaymentSummary::create([
                 'customer_payment_unique_id' => $customerUniqueId,
                 'summary_date' => $currentMonthStr,
                 'monthly_rent' => $billing->monthly_rent,
                 'additional_charge' => $billing->additional_charge,
                 'vat' => $billing->vat,
-                'discount' => 0.00,
+                'discount' => $discount,
                 'previous_due' => $carryOverDue,
                 'advance' => $carryOverAdvance,
             ]);
 
             $monthlyBill = $billing->monthly_rent + $billing->additional_charge + $billing->vat;
-            $totalAmount = ($monthlyBill + $carryOverDue) - $carryOverAdvance;
-            $dueAmount = $totalAmount > 0 ? $totalAmount : 0.00;
-            $finalAdvance = $totalAmount < 0 ? abs($totalAmount) : 0.00;
+            $totalAmount = ($monthlyBill + $carryOverDue) - $carryOverAdvance - $discount;
+            $dueAmount = max(0.00, round($totalAmount - $paidThisMonth, 2));
 
             // Reset BillingInfo ONLY when a new bill is generated for current month
             $billing->update([
-                'paid_amount' => 0.00,
-                'advance' => $finalAdvance,
-                'discount' => 0.00,
+                'paid_amount' => $paidThisMonth,
+                // Kept in full, as createMonthlyBill() does: the month-end job subtracts it from this
+                // bill, so storing only the leftover would charge the used part again.
+                'advance' => $carryOverAdvance,
+                'discount' => $discount,
                 'previous_due' => $carryOverDue,
                 'total_amount' => $totalAmount > 0 ? $totalAmount : 0.00,
                 'due_amount' => $dueAmount,
@@ -205,117 +219,117 @@ class ScheduledTasksController extends Controller
 
     public function createMonthlyBill()
     {
-        BillingInfo::query()->cursor()->each(function ($billing) {
-            $customer = CustomersInfo::where('customer_unique_id', $billing->customer_bill_unique_id)->first();
+        $nextMonthStart = Carbon::now()->addMonthNoOverflow()->startOfMonth();
 
-            if (! $customer) {
+        BillingInfo::query()->select('id', 'customer_bill_unique_id')->eachById(function ($row) use ($nextMonthStart) {
+            // One customer's failure must not leave everyone after them unbilled.
+            try {
+                DB::transaction(fn () => $this->rollOverBill($row->id, $nextMonthStart));
+            } catch (\Throwable $e) {
+                Log::error("Monthly bill failed for {$row->customer_bill_unique_id}: ".$e->getMessage());
                 NotificationLogs::create([
                     'title' => 'Monthly Bill Generation Error',
-                    'message' => "Billing info exists for customer ID '{$billing->customer_bill_unique_id}' but the customer record was not found.",
-                    'status' => 'Orphaned Billing Record Found',
+                    'message' => "{$row->customer_bill_unique_id}: ".$e->getMessage(),
+                    'status' => 'Bill not generated',
                     'type' => 'System Alert',
                 ]);
-
-                return;
             }
-
-            // Active customers always get a bill.
-            // Non-active customers only get a bill if continue_bill is enabled in official info.
-            $shouldGenerateBill = true;
-            if ($customer->status !== 'active') {
-                if (! $customer->official || ! $customer->official->continue_bill) {
-                    $shouldGenerateBill = false;
-                }
-            }
-
-            $nextMonthStart = Carbon::now()->addMonthNoOverflow()->startOfMonth();
-            // dd($nextMonthStart);
-
-            // Check if PaymentSummary already exists for the next month
-            $existingPayment = PaymentSummary::where('customer_payment_unique_id', $billing->customer_bill_unique_id)
-                ->where('summary_date', $nextMonthStart)
-                ->exists();
-
-            $totalCollectionAmount = CollectionSummary::where('customer_collection_unique_id', $billing->customer_bill_unique_id)
-                ->whereBetween('collection_date', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
-                ->sum('collection_amount');
-            // dd($billing->customer_bill_unique_id,$totalCollectionAmount, $billing->paid_amount);
-            // if ($totalCollectionAmount == $billing->paid_amount) {
-            $subtotal = $billing->monthly_rent + $billing->additional_charge + $billing->vat + $billing->previous_due;
-            $discountTotal = $subtotal - $billing->discount;
-            $grandTotal = $discountTotal - $billing->advance;
-            $calculateAmount = $grandTotal - $totalCollectionAmount;
-            $nextMonthBill = $calculateAmount + ($billing->monthly_rent + $billing->additional_charge + $billing->vat);
-
-            if ($calculateAmount > 0) {
-                $due_amount = $calculateAmount;
-                $advance = 0.00;
-            } elseif ($calculateAmount < 0) {
-                $due_amount = 0.00;
-                $advance = abs($calculateAmount);
-            } else {
-                $due_amount = 0.00;
-                $advance = 0.00;
-            }
-            $customer->update([
-                'disable_count' => 0,
-            ]);
-            if ($shouldGenerateBill) {
-                if (! $existingPayment) {
-                    if ($customer->status == 'free') {
-                        PaymentSummary::create([
-                            'customer_payment_unique_id' => $billing->customer_bill_unique_id,
-                            'summary_date' => $nextMonthStart,
-                            'monthly_rent' => 0.00,
-                            'additional_charge' => 0.00,
-                            'vat' => 0.00,
-                            'discount' => 0.00,
-                            'previous_due' => 0.00,
-                            'advance' => 0.00,
-                        ]);
-                        // Update BillingInfo with new values
-                        BillingInfo::where('customer_bill_unique_id', $billing->customer_bill_unique_id)
-                            ->update([
-                                'paid_amount' => 0.00,
-                            ]);
-                    } else {
-                        // Create new PaymentSummary for the next month
-                        PaymentSummary::create([
-                            'customer_payment_unique_id' => $billing->customer_bill_unique_id,
-                            'summary_date' => $nextMonthStart,
-                            'monthly_rent' => $billing->monthly_rent,
-                            'additional_charge' => $billing->additional_charge,
-                            'vat' => $billing->vat,
-                            'discount' => $billing->discount,
-                            'previous_due' => $due_amount,
-                            'advance' => $advance,
-                        ]);
-                        // Update BillingInfo with new values
-                        BillingInfo::where('customer_bill_unique_id', $billing->customer_bill_unique_id)
-                            ->update([
-                                'paid_amount' => 0.00,
-                                'advance' => $advance,
-                                'discount' => 0.00,
-                                'previous_due' => $due_amount,
-                                'total_amount' => $nextMonthBill,
-                                'due_amount' => $nextMonthBill,
-                            ]);
-                    }
-                }
-            } else {
-                // Inactive without continue_bill: Do NOT generate PaymentSummary, but reset BillingInfo based on remaining due/advance
-                BillingInfo::where('customer_bill_unique_id', $billing->customer_bill_unique_id)
-                    ->update([
-                        'paid_amount' => 0.00,
-                        'advance' => $advance,
-                        'discount' => 0.00,
-                        'previous_due' => $due_amount,
-                        'total_amount' => $due_amount,
-                        'due_amount' => $due_amount,
-                    ]);
-            }
-            // }
         });
+    }
+
+    /**
+     * Close the current month for one customer and open the next. Safe to repeat.
+     */
+    private function rollOverBill(int $billingId, Carbon $nextMonthStart): void
+    {
+        $uniqueId = BillingInfo::whereKey($billingId)->value('customer_bill_unique_id');
+
+        // Same lock order as PaymentService: customer, then billing.
+        $customer = CustomersInfo::where('customer_unique_id', $uniqueId)->lockForUpdate()->first();
+        $billing = BillingInfo::whereKey($billingId)->lockForUpdate()->first();
+
+        if (! $customer) {
+            NotificationLogs::create([
+                'title' => 'Monthly Bill Generation Error',
+                'message' => "Billing info exists for customer ID '{$uniqueId}' but the customer record was not found.",
+                'status' => 'Orphaned Billing Record Found',
+                'type' => 'System Alert',
+            ]);
+
+            return;
+        }
+
+        if ($billing->last_rollover_month && Carbon::parse($billing->last_rollover_month)->gte($nextMonthStart)) {
+            return;
+        }
+
+        $summaries = PaymentSummary::where('customer_payment_unique_id', $uniqueId);
+
+        if ((clone $summaries)->where('summary_date', $nextMonthStart)->exists()) {
+            return;
+        }
+
+        // Active customers always get a bill.
+        // Non-active customers only get a bill if continue_bill is enabled in official info.
+        $shouldGenerateBill = $customer->status === 'active' || ($customer->official && $customer->official->continue_bill);
+
+        $monthlyCharge = $billing->monthly_rent + $billing->additional_charge + $billing->vat;
+
+        // A customer who is not billed only owes this month's charge if this month was billed.
+        // Someone with no bills at all still has their opening bill in BillingInfo.
+        $thisMonth = (clone $summaries)->where('summary_date', Carbon::now()->startOfMonth())->first();
+        $chargedThisMonth = $shouldGenerateBill || $thisMonth
+            || (! $billing->last_rollover_month && ! (clone $summaries)->exists());
+
+        $totalCollectionAmount = CollectionSummary::where('customer_collection_unique_id', $uniqueId)
+            ->whereBetween('collection_date', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+            ->sum('collection_amount');
+
+        $balance = round(
+            ($chargedThisMonth ? $monthlyCharge : 0) + $billing->previous_due
+            - $billing->discount - $billing->advance - $totalCollectionAmount,
+            2
+        );
+        $dueAmount = max(0.00, $balance);
+        $advance = max(0.00, -$balance);
+
+        $customer->update(['disable_count' => 0]);
+
+        // The discount belongs to the month being closed, not to the one being opened.
+        $thisMonth?->update(['discount' => $billing->discount]);
+
+        $isFree = $customer->status === 'free';
+
+        if ($shouldGenerateBill) {
+            PaymentSummary::create([
+                'customer_payment_unique_id' => $uniqueId,
+                'summary_date' => $nextMonthStart,
+                'monthly_rent' => $isFree ? 0.00 : $billing->monthly_rent,
+                'additional_charge' => $isFree ? 0.00 : $billing->additional_charge,
+                'vat' => $isFree ? 0.00 : $billing->vat,
+                'discount' => 0.00,
+                'previous_due' => $isFree ? 0.00 : $dueAmount,
+                'advance' => $isFree ? 0.00 : $advance,
+            ]);
+        }
+
+        if ($isFree) {
+            $billing->update(['paid_amount' => 0.00, 'last_rollover_month' => $nextMonthStart]);
+
+            return;
+        }
+
+        $nextTotal = $shouldGenerateBill ? round($balance + $monthlyCharge, 2) : $dueAmount;
+
+        $billing->update([
+            'paid_amount' => 0.00,
+            'advance' => $advance,
+            'discount' => 0.00,
+            'previous_due' => $dueAmount,
+            'total_amount' => $nextTotal,
+            'due_amount' => $nextTotal,
+            'last_rollover_month' => $nextMonthStart,
+        ]);
     }
 
     public function allCustomersMonthlyBillSMS()
@@ -328,8 +342,11 @@ class ScheduledTasksController extends Controller
             ->with(['pppUser', 'billing', 'official'])
             ->cursor()
             ->each(function ($customer) use (&$successfulIDs, &$errorIDs, &$skippedIDs) {
-                $payment = PaymentSummary::where('customer_payment_unique_id', $customer->customer_unique_id)->first();
-                $lastDayOfMonth = Carbon::now()->endOfMonth()->format('d-M-Y');
+                if (! $customer->billing) {
+                    $errorIDs[] = $customer->customer_unique_id.' - Error: no billing record';
+
+                    return;
+                }
                 $thisMonth = Carbon::now()->format('F');
                 $billMonth = Carbon::parse($customer->billing->auto_disable_date)->format('F');
                 if ($thisMonth != $billMonth) {
@@ -403,9 +420,9 @@ class ScheduledTasksController extends Controller
             ->where('ppp_user_id', '!=', null)
             ->whereHas('billing', fn ($q) => $q->autoDisable()->unpaid())
             ->with(['pppUser', 'billing'])
-            ->each(function ($customer) use (&$successfulIDs, &$errorIDs, &$expiredDate, $template) {
+            ->eachById(function ($customer) use (&$successfulIDs, &$errorIDs, &$expiredDate, $template) {
                 $disableDate = Carbon::parse($customer->billing->auto_disable_date)->format('Y-m-d');
-                $disableDate2 = Carbon::parse($customer->billing->auto_disable_date)->addMonths($customer->billing->auto_disable_month)->format('Y-m-d');
+                $disableDate2 = Carbon::parse($customer->billing->auto_disable_date)->addMonthsNoOverflow((int) $customer->billing->auto_disable_month)->format('Y-m-d');
                 if ($disableDate === $expiredDate || $disableDate2 === $expiredDate) {
                     $customer_bill = ($customer->billing->monthly_rent + $customer->billing->additional_charge + $customer->billing->vat);
                     $due_amount = $customer->billing->due_amount;
@@ -476,7 +493,9 @@ class ScheduledTasksController extends Controller
             ->hasPPPUser()
             ->whereHas('billing', fn ($q) => $q->autoDisable()->unpaid())
             ->with(['pppUser', 'billing'])
-            ->each(function ($customer) use (&$successfulIDs, &$errorIDs, &$fallbackIDs, $today, $template, $tz) {
+            // eachById, not each: disabling a customer removes them from this filter, and offset
+            // paging would then skip as many customers on the following page.
+            ->eachById(function ($customer) use (&$successfulIDs, &$errorIDs, &$fallbackIDs, $today, $template, $tz) {
                 $billing = $customer->billing;
                 $pppUser = $customer->pppUser;
 
@@ -493,7 +512,7 @@ class ScheduledTasksController extends Controller
 
                 // If the auto_disable_date is in a past month/year, shift it to the current month & year
                 if ($baseDate->isPast() && ($baseDate->month !== now($tz)->month || $baseDate->year !== now($tz)->year)) {
-                    $baseDate->month(now($tz)->month)->year(now($tz)->year);
+                    $baseDate = BillingCalendar::inCurrentMonth($billing->auto_disable_date, $tz);
                 }
 
                 if ($disableCheckNo <= 1) {
@@ -503,12 +522,12 @@ class ScheduledTasksController extends Controller
                 }
                 // for previous due
                 if ($disableCheckNo <= 1) {
-                    $previousDueDisableDate = Carbon::parse($billing->auto_disable_date, $tz)->month(now($tz)->month)->year(now($tz)->year)->startOfDay();
+                    $previousDueDisableDate = BillingCalendar::inCurrentMonth($billing->auto_disable_date, $tz)->startOfDay();
                 } else {
-                    $previousDueDisableDate = Carbon::parse($billing->auto_disable_date, $tz)->month(now($tz)->month)->year(now($tz)->year)->addDays((int) siteUrlSettings('disable_check_days') * $customer->disable_count)->startOfDay();
+                    $previousDueDisableDate = BillingCalendar::inCurrentMonth($billing->auto_disable_date, $tz)->addDays((int) siteUrlSettings('disable_check_days') * $customer->disable_count)->startOfDay();
                 }
                 $autoDisableMonth = $billing->auto_disable_month;
-                $disableLimitDate = $autoDisableDate->copy()->addMonths($autoDisableMonth);
+                $disableLimitDate = $autoDisableDate->copy()->addMonthsNoOverflow((int) $autoDisableMonth);
 
                 $totalBill = ($monthlyRent + $additionalCharge + $vat) * $autoDisableMonth;
                 $shouldDisable = false;

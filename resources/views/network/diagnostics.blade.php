@@ -7,7 +7,7 @@
                 </span>
                 <div>
                     <h1 class="fs-4 fw-bold mb-0 text-dark">{{ __('Customer 360 & Optical Diagnostics') }}</h1>
-                    <p class="small text-muted mb-0">{{ __('Cross-lookup Customer Billing, Mikrotik Session, OLT Port, and Live Laser Signal') }}</p>
+                    <p class="small text-muted mb-0">{{ __('Cross-lookup Customer Billing, Mikrotik Session, OLT Port, and Stored Laser Signal') }}</p>
                 </div>
             </div>
             <div>
@@ -16,6 +16,8 @@
                 </a>
             </div>
         </header>
+
+        @include('network.partials.olt-status')
 
         {{-- Search Card --}}
         <div class="card card-outline card-primary shadow-xs mb-3">
@@ -73,15 +75,15 @@
                                         </li>
                                         <li class="list-group-item px-0 py-1.5 d-flex justify-content-between">
                                             <span class="text-muted">{{ __('Package / Profile') }}:</span>
-                                            <span class="badge bg-info-subtle text-info border">{{ $customer->billing_info->billing_package ?? 'Default' }}</span>
+                                            <span class="badge bg-info-subtle text-info border">{{ $customer->package->package ?? $customer->pppUser->profile ?? __('Not set') }}</span>
                                         </li>
                                         <li class="list-group-item px-0 py-1.5 d-flex justify-content-between">
                                             <span class="text-muted">{{ __('Monthly Rent') }}:</span>
-                                            <span class="fw-bold text-dark">৳{{ number_format($customer->billing_info->bill_amount ?? 0, 2) }}</span>
+                                            <span class="fw-bold text-dark">৳{{ number_format($customer->billing->monthly_rent ?? 0, 2) }}</span>
                                         </li>
                                         <li class="list-group-item px-0 py-1.5 d-flex justify-content-between">
                                             <span class="text-muted">{{ __('Account Status') }}:</span>
-                                            <span class="badge bg-success">{{ $customer->status ?? 'Active' }}</span>
+                                            <span class="badge {{ $customer->status === 'active' ? 'bg-success' : 'bg-secondary' }}">{{ ucfirst($customer->status) }}</span>
                                         </li>
                                     </ul>
 
@@ -114,13 +116,15 @@
                             </div>
                             <div class="card-body p-3">
                                 @if($onu)
-                                    <div class="p-3 mb-3 rounded-3 text-center border {{ ($onu->rx_power >= -24.0 && $onu->rx_power <= -10.0) ? 'bg-success-subtle border-success' : 'bg-warning-subtle border-warning' }}">
+                                    <div class="p-3 mb-3 rounded-3 text-center border {{ (! is_null($onu->rx_power) && $onu->rx_power >= -24.0 && $onu->rx_power <= -10.0) ? 'bg-success-subtle border-success' : 'bg-warning-subtle border-warning' }}">
                                         <div class="small fw-semibold text-secondary text-uppercase mb-1">{{ __('ONU Received Power (Rx)') }}</div>
                                         <div class="fs-2 fw-bold {{ ($onu->rx_power >= -24.0 && $onu->rx_power <= -10.0) ? 'text-success' : 'text-danger' }}">
                                             {{ $onu->rx_power ? $onu->rx_power . ' dBm' : 'No Reading' }}
                                         </div>
                                         <div class="small mt-1 text-dark fw-semibold">
-                                            @if($onu->rx_power >= -24.0 && $onu->rx_power <= -10.0)
+                                            @if(is_null($onu->rx_power))
+                                                {{ __('No signal reading stored') }}
+                                            @elseif($onu->rx_power >= -24.0 && $onu->rx_power <= -10.0)
                                                 <i class="bi bi-shield-check text-success me-1"></i>{{ __('Signal is Optimal & Clean') }}
                                             @elseif($onu->rx_power < -24.0 && $onu->rx_power >= -27.0)
                                                 <i class="bi bi-exclamation-triangle text-warning me-1"></i>{{ __('Degraded: Check fiber patch cord or splitter') }}
@@ -157,7 +161,7 @@
                                         <form action="{{ route('network.onus.signal-check', $onu) }}" method="POST" class="flex-grow-1">
                                             @csrf
                                             <button type="submit" class="btn btn-sm btn-success w-100 fw-semibold">
-                                                <i class="bi bi-arrow-repeat me-1"></i>{{ __('Live Laser Refresh') }}
+                                                <i class="bi bi-arrow-repeat me-1"></i>{{ __('Read Signal') }}
                                             </button>
                                         </form>
                                         <form action="{{ route('network.onus.reboot', $onu) }}" method="POST" onsubmit="return confirm('Reboot this ONU?');">

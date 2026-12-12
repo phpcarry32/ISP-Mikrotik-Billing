@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Payment;
 use App\Http\Controllers\Controller;
 use App\Models\CollectionSummary;
 use App\Models\CustomersInfo;
+use App\Models\PaymentIntent;
 use App\Services\PaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -24,7 +25,7 @@ class SslCommerzPaymentController extends Controller
         $sandbox = siteUrlSettings('payment_sslcommerz_sandbox') ?? true;
         $baseUrl = $sandbox
             ? 'https://sandbox.sslcommerz.com'
-            : 'https://header.sslcommerz.com';
+            : 'https://securepay.sslcommerz.com';
 
         return [
             'base_url' => $baseUrl,
@@ -50,8 +51,8 @@ class SslCommerzPaymentController extends Controller
         $customer = $user->customer;
 
         // Auto-detect local development to offer sandbox mock helper
-        $host = request()->getHost();
-        $isLocal = str_ends_with($host, '.test') || str_ends_with($host, '.local') || $host === 'localhost' || $host === '127.0.0.1';
+        // Decided by APP_ENV, never by the Host header, which the visitor controls.
+        $isLocal = app()->environment('local', 'testing');
 
         if ($isLocal && $request->has('mock')) {
             return response()->view('payment.mock_checkout', [
@@ -79,12 +80,14 @@ class SslCommerzPaymentController extends Controller
                     ->with('error', 'SSLCommerz is not properly configured.');
             }
 
+            $intent = PaymentIntent::start($customer, (float) $amount, 'sslcommerz');
+
             $post_data = [
                 'store_id' => $config['store_id'],
                 'store_passwd' => $config['store_passwd'],
                 'total_amount' => (string) round($amount, 2),
                 'currency' => 'BDT',
-                'tran_id' => 'SSL_'.uniqid(),
+                'tran_id' => $intent->reference,
                 'success_url' => route('payment.sslcommerz.callback'),
                 'fail_url' => route('payment.sslcommerz.callback'),
                 'cancel_url' => route('payment.sslcommerz.callback'),
@@ -182,7 +185,7 @@ class SslCommerzPaymentController extends Controller
                 $config = $this->getSslConfig();
 
                 // Double check validity using SSLCommerz transaction validator API
-                $validator = Http::get($config['base_url'].'/validator/api/valid.php', [
+                $validator = Http::get($config['base_url'].'/validator/api/validationserverAPI.php', [
                     'val_id' => $valId,
                     'store_id' => $config['store_id'],
                     'store_passwd' => $config['store_passwd'],
@@ -193,6 +196,11 @@ class SslCommerzPaymentController extends Controller
                 $res = $validator->json();
 
                 if (isset($res['status']) && ($res['status'] === 'VALID' || $res['status'] === 'VALIDATED')) {
+                    // SSLCommerz returns by a cross-site POST, which arrives without the session
+                    // cookie, so the customer and amount come from the recorded request.
+                    $intent = PaymentIntent::findByReference('sslcommerz', [$res['tran_id'] ?? null]);
+                    $customer = $intent?->customer;
+
                     // MUST bind amount to gateway validator response, NEVER client-supplied request input
                     $validatedAmount = (float) ($res['amount'] ?? $res['currency_amount'] ?? 0);
                     if ($validatedAmount <= 0) {
@@ -215,7 +223,7 @@ class SslCommerzPaymentController extends Controller
 
                     // Check for tampering between request input, expected session amount, and gateway validated amount
                     $rawRequestAmount = (float) $request->input('amount');
-                    $expectedAmount = session()->has('ssl_amount') ? (float) session('ssl_amount') : null;
+                    $expectedAmount = $intent ? (float) $intent->amount : null;
 
                     $isTampered = ($rawRequestAmount > 0 && abs($rawRequestAmount - $validatedAmount) > 0.01) ||
                                   ($expectedAmount !== null && abs($validatedAmount - $expectedAmount) > 0.01);
@@ -248,7 +256,7 @@ class SslCommerzPaymentController extends Controller
                             ->with('error', 'Payment amount mismatch detected.');
                     }
 
-                    $trxID = ! empty($res['bank_trx_id']) ? $res['bank_trx_id'] : (! empty($res['tran_id']) ? $res['tran_id'] : $valId);
+                    $trxID = ! empty($res['bank_tran_id']) ? $res['bank_tran_id'] : (! empty($res['tran_id']) ? $res['tran_id'] : $valId);
 
                     // Idempotency / Replay guard: Ensure transaction has not already been credited
                     if (CollectionSummary::where('transaction_id', $trxID)->orWhere('transaction_id', $valId)->exists()) {
@@ -276,7 +284,7 @@ class SslCommerzPaymentController extends Controller
                     }
 
                     if ($customer) {
-                        $this->paymentService->processSuccessPayment($customer, $validatedAmount, 'sslcommerz', $trxID);
+                        $this->paymentService->processSuccessPayment($customer, $validatedAmount, 'sslcommerz', $trxID, $intent);
 
                         // Clear payment session keys
                         session()->forget(['ssl_amount', 'ssl_customer_id']);

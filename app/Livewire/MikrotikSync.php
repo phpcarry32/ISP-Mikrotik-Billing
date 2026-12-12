@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\BillingInfo;
 use App\Models\CustomersInfo;
 use App\Models\OfficialInfo;
@@ -11,13 +12,15 @@ use App\Models\RouterList;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 class MikrotikSync extends Component
 {
-    use WithPagination;
+    use RequiresRouterSetupAccess, WithPagination;
 
+    #[Locked]
     public $RouterListId;
 
     public $router_name;
@@ -130,7 +133,11 @@ class MikrotikSync extends Component
         }
     }
 
-    public function userSync($pppSecrets)
+    /**
+     * Copy router secrets into the billing database. Not public: Livewire would let the browser
+     * call it with made-up data.
+     */
+    protected function userSync($pppSecrets)
     {
         foreach ($pppSecrets as $routerName => $result) {
             if (! is_array($result)) {
@@ -146,45 +153,29 @@ class MikrotikSync extends Component
                 continue;
             }
 
-            $users = $result['data'] ?? [];
-            if (! is_array($users)) {
-                $users = [];
+            $users = $result['data'] ?? null;
+            if ($problem = $this->unusableSecretList($routerName, $users)) {
+                \Log::warning("Mikrotik sync of {$routerName} refused: {$problem}");
+                flash()->error("Skipped synchronizing {$routerName}: {$problem} Nothing was changed.");
+
+                continue;
             }
 
             $createdCount = 0;
             $updatedCount = 0;
             $unchangedCount = 0;
+            $stillOpen = [];
 
             DB::beginTransaction();
             try {
-                // 1. Mark existing users for this router as removed temporarily
-                PPPSecrets::where('router_name', $routerName)
-                    ->where('status', '!=', 'removed')
-                    ->update(['status' => 'removed']);
-
-                // 2. Pre-load all existing secrets for this router
-                $existingSecrets = PPPSecrets::where('router_name', $routerName)
+                // 1. Pre-load all existing secrets for this router
+                $existingSecrets = PPPSecrets::with('customer')
+                    ->where('router_name', $routerName)
                     ->get()
                     ->keyBy(fn ($item) => strtolower($item->username));
+                $presentOnRouter = [];
 
-                // 3. Pre-fetch latest customer unique ID count
-                $prefix = siteUrlSettings('customer_id_prefix') ?: 'FCNET';
-                $lastCustomerUniqueId = CustomersInfo::orderBy('id', 'desc')->value('customer_unique_id');
-                if ($lastCustomerUniqueId) {
-                    if (str_starts_with($lastCustomerUniqueId, $prefix)) {
-                        $lastIdCount = (int) substr($lastCustomerUniqueId, strlen($prefix));
-                    } else {
-                        if (preg_match('/(\d+)$/', $lastCustomerUniqueId, $matches)) {
-                            $lastIdCount = (int) $matches[1];
-                        } else {
-                            $lastIdCount = 99;
-                        }
-                    }
-                } else {
-                    $lastIdCount = 99;
-                }
-
-                $statusGroups = []; // For bulk status updates
+                $disabledOnRouter = []; // For bulk status updates
 
                 foreach ($users as $user) {
                     $username = $user['name'];
@@ -246,6 +237,20 @@ class MikrotikSync extends Component
                         $status = ($user['disabled'] === 'true' || $user['disabled'] === true) ? 'disable' : 'active';
                     }
 
+                    // Suspension is decided by billing. A suspended customer usually stays enabled on the
+                    // router (moved to the Expired profile), so router state must not reactivate anyone.
+                    if ($existingSecret && $status === 'active') {
+                        $onExpiredProfile = $profileFromMikrotik === $expiredProfile;
+                        $suspended = in_array($existingSecret->customer?->status, ['disable', 'inactive', 'deleted'], true);
+
+                        if ($suspended && ! $onExpiredProfile) {
+                            $stillOpen[] = $username;
+                        }
+                        if ($suspended || ($onExpiredProfile && $existingSecret->status === 'disable')) {
+                            $status = 'disable';
+                        }
+                    }
+
                     $secretData = [
                         'router_name' => $routerName,
                         'username' => $username,
@@ -265,70 +270,90 @@ class MikrotikSync extends Component
                     ];
 
                     if ($existingSecret) {
+                        $presentOnRouter[] = $existingSecret->id;
+
+                        // Newly disabled on the router itself. If it was already disabled while the customer
+                        // is active, a paid customer is waiting for the router update: leave the customer alone.
+                        if ($status === 'disable' && $existingSecret->status !== 'disable') {
+                            $disabledOnRouter[] = $existingSecret->id;
+                        }
+
                         $existingSecret->fill($secretData);
                         if ($existingSecret->isDirty()) {
-                            $statusChanged = $existingSecret->isDirty('status');
-                            $newStatus = $existingSecret->status;
-
                             $existingSecret->save();
                             $updatedCount++;
-
-                            if ($statusChanged) {
-                                $statusGroups[$newStatus][] = $existingSecret->id;
-                            }
                         } else {
                             $unchangedCount++;
-                            // Even if unchanged, we consider them 'active/not removed' now since they were in Mikrotik.
-                            // But since we did `->update(['status' => 'removed'])` earlier on all users,
-                            // we need to set the status back if it was unchanged in fill() but is now 'removed' in DB!
-                            // Wait, fill() populated 'status' from Mikrotik, and if it wasn't dirty compared to PRE-fetched data,
-                            // we didn't save. But the actual DB row is now 'removed'!
-                            // Luckily, the $existingSecret instance hasn't re-fetched. It will think it's not dirty.
-                            // However, we SHOULD save to revert the 'removed' status.
-                            // To fix this cleanly: only the 'dirty' check needs to be mindful of the status change.
-                            // Actually, fill() overrides whatever is currently loaded.
-                            // If it matches exactly what we loaded at the start, isDirty is false.
-                            // But the DB row status was changed to 'removed'. We MUST unconditionally save the status back!
-                            PPPSecrets::where('id', $existingSecret->id)->update(['status' => $existingSecret->status]);
                         }
                     } else {
                         $newSecret = PPPSecrets::create($secretData);
                         $createdCount++;
-                        $lastIdCount++;
-                        $newId = $prefix.$lastIdCount;
-
-                        CustomersInfo::create([
-                            'customer_unique_id' => $newId,
-                            'ppp_user_id' => $newSecret->id,
-                            'customer_name' => $username,
-                            'status' => 'pending',
-                            'connection_date' => Carbon::now(),
-                        ]);
-                        BillingInfo::create(['customer_bill_unique_id' => $newId, 'billing_type' => 'prepaid', 'auto_disable_date' => Carbon::now()]);
-                        OfficialInfo::create(['customer_office_unique_id' => $newId]);
+                        // Takes the next ID that no customer, deleted ones included, has ever had
+                        CustomersInfo::createWithNextId(function (string $newId) use ($newSecret, $username) {
+                            CustomersInfo::create([
+                                'customer_unique_id' => $newId,
+                                'ppp_user_id' => $newSecret->id,
+                                'customer_name' => $username,
+                                'status' => 'pending',
+                                'connection_date' => Carbon::now(),
+                            ]);
+                            BillingInfo::create(['customer_bill_unique_id' => $newId, 'billing_type' => 'prepaid', 'auto_disable_date' => Carbon::now()]);
+                            OfficialInfo::create(['customer_office_unique_id' => $newId, 'billing_type' => 'prepaid', 'connection_type' => 'fiber']);
+                        });
                     }
                 }
 
-                // 4. Bulk update customer statuses
-                foreach ($statusGroups as $status => $ids) {
-                    CustomersInfo::whereIn('ppp_user_id', $ids)
-                        ->whereNotIn('status', ['free', 'pending', 'deleted'])
-                        ->update(['status' => $status]);
+                // 2. Mark secrets that are no longer on the router. Static customers have a queue, not a secret.
+                $existingSecrets->where('status', '!=', 'removed')->where('service', '!=', 'static')->pluck('id')->diff($presentOnRouter)->chunk(500)
+                    ->each(fn ($ids) => PPPSecrets::whereIn('id', $ids)->update(['status' => 'removed']));
+
+                // 3. Customers disabled on the router. Never the other way round, see above.
+                foreach (array_chunk($disabledOnRouter, 500) as $ids) {
+                    CustomersInfo::whereIn('ppp_user_id', $ids)->where('status', 'active')->update(['status' => 'disable']);
                 }
 
-                // 5. Cleanup
+                // 4. Cleanup
                 PPPSecrets::where('router_name', $routerName)
                     ->where('status', 'removed')
+                    ->where('service', '!=', 'static')
                     ->where('updated_at', '<', Carbon::now()->subDays(15))
                     ->delete();
 
                 DB::commit();
                 flash()->success("Router {$routerName} synchronized! Created: {$createdCount}, Updated: {$updatedCount}, Unchanged: {$unchangedCount}");
+                if ($stillOpen) {
+                    $names = implode(', ', array_slice($stillOpen, 0, 10)).(count($stillOpen) > 10 ? ', ...' : '');
+                    \Log::warning("Mikrotik sync of {$routerName}: suspended in billing but still open on the router: {$names}");
+                    flash()->warning(count($stillOpen)." suspended customer(s) still have normal access on {$routerName}: {$names}");
+                }
             } catch (\Exception $e) {
                 DB::rollBack();
                 flash()->error('Error syncing router '.$routerName.': '.$e->getMessage());
             }
         }
+    }
+
+    /**
+     * Why a secret list must not be applied, or null if it is usable. Applying a failed read would
+     * mark every customer of the router as removed.
+     */
+    private function unusableSecretList(string $routerName, mixed $users): ?string
+    {
+        if (! is_array($users)) {
+            return 'the router sent an unreadable answer.';
+        }
+
+        foreach ($users as $user) {
+            if (! is_array($user) || ! is_string($user['name'] ?? null) || trim($user['name']) === '') {
+                return 'the router sent an incomplete PPP secret list.';
+            }
+        }
+
+        if ($users === [] && PPPSecrets::where('router_name', $routerName)->where('status', '!=', 'removed')->where('service', '!=', 'static')->exists()) {
+            return 'the router returned no PPP secrets although billing has some for it.';
+        }
+
+        return null;
     }
 
     public function dataSync($id)

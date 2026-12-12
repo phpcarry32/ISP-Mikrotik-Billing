@@ -397,16 +397,3 @@
         </div>
     </form>
 </div>
-
-@script
-<script>
-    $wire.on('mikrotikError', (interfaces) => {
-        Swal.fire({
-            title: @js(__('Create customer without router connection?')),
-            text: typeof interfaces === 'string' ? interfaces : (interfaces.message || Object.values(interfaces).join(' ')),
-            icon: 'warning', showCancelButton: true,
-            confirmButtonText: @js(__('Create customer'))
-        }).then(result => { if (result.isConfirmed) $wire.createUser(); });
-    });
-</script>
-@endscript

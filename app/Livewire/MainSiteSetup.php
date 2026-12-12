@@ -46,12 +46,59 @@ class MainSiteSetup extends Component implements HasActions, HasForms
 
     public ?array $data = [];
 
-    public function mount(): void
+    /** SVG is left out on purpose: uploads are served from this domain and SVG can carry scripts. */
+    private const IMAGE_TYPES = [
+        'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp',
+        'image/x-icon', 'image/vnd.microsoft.icon',
+    ];
+
+    /** Runs on every request, so it covers each action as well as the page. */
+    public function boot(): void
     {
-        if (! hasAccess(['Super Admin'], ['site-setup'])) {
+        if (auth()->user()?->reseller !== null || ! hasAccess(['Super Admin'], ['site-setup'])) {
             abort(403, 'Unauthorized action.');
         }
+    }
 
+    /** A backup holds every secret and a restore replaces every account. */
+    private function authorizeBackups(): void
+    {
+        abort_unless(auth()->user()->hasRole('Super Admin'), 403);
+    }
+
+    private function backupPath(mixed $name): ?string
+    {
+        if (! is_string($name) || preg_match('/\A[\w\-. ]+\.sql\z/i', $name) !== 1) {
+            return null;
+        }
+        $path = base_path('backups/'.$name);
+
+        return is_file($path) ? $path : null;
+    }
+
+    /** The configured directory is used only if it is local, holds the program and is outside this site. */
+    private function mysqlBinary(string $binary): string
+    {
+        $directory = rtrim(str_replace('\\', '/', trim((string) MainSiteData::getValue('mysql_binary_path', ''))), '/');
+        if ($directory === '') {
+            return $this->autoDetectMysqlPath($binary);
+        }
+
+        // Checked before touching the disk: a network share would be contacted by realpath() itself.
+        $isNetworkPath = str_starts_with($directory, '//');
+        $path = $isNetworkPath ? false : realpath($directory.'/'.$binary.(PHP_OS_FAMILY === 'Windows' ? '.exe' : ''));
+
+        if ($path === false || ! is_file($path) || stripos($path, realpath(base_path()).DIRECTORY_SEPARATOR) === 0) {
+            Log::warning('The MySQL binary path in site settings was ignored because it is not usable.');
+
+            return $this->autoDetectMysqlPath($binary);
+        }
+
+        return $path;
+    }
+
+    public function mount(): void
+    {
         $settings = [
             // Identity & Status
             'site_name' => MainSiteData::getValue('site_name', config('app.name')),
@@ -214,26 +261,31 @@ class MainSiteSetup extends Component implements HasActions, HasForms
             FileUpload::make('site_logo')
                 ->label('Main Site Logo')
                 ->image()
+                ->acceptedFileTypes(self::IMAGE_TYPES)
                 ->directory('brand')
                 ->helperText('Recommended: 190x53px transparent PNG'),
             FileUpload::make('site_icon')
                 ->label('Square App Icon')
                 ->image()
+                ->acceptedFileTypes(self::IMAGE_TYPES)
                 ->directory('brand')
                 ->helperText('Used for smaller UI elements (1:1 ratio)'),
             FileUpload::make('site_favicon')
                 ->label('Browser Favicon')
                 ->image()
+                ->acceptedFileTypes(self::IMAGE_TYPES)
                 ->directory('brand')
                 ->helperText('Standard browser tab icon (16x16 or 32x32)'),
             FileUpload::make('site_invoice_logo')
                 ->label('Invoice Logo')
                 ->image()
+                ->acceptedFileTypes(self::IMAGE_TYPES)
                 ->directory('invoices')
                 ->helperText('Logo displayed specifically on invoices.'),
             FileUpload::make('site_invoice_signature')
                 ->label('Authorized Signature')
                 ->image()
+                ->acceptedFileTypes(self::IMAGE_TYPES)
                 ->directory('invoices'),
             RichEditor::make('site_invoice_terms')
                 ->label('Terms & Conditions')
@@ -259,6 +311,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
                 ->schema([
                     FileUpload::make('image')
                         ->image()
+                        ->acceptedFileTypes(self::IMAGE_TYPES)
                         ->imageEditor()
                         ->imageAspectRatio('8:3')
                         ->automaticallyOpenImageEditorForAspectRatio()
@@ -289,6 +342,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
                     FileUpload::make('logo')
                         ->label('Client Logo')
                         ->image()
+                        ->acceptedFileTypes(self::IMAGE_TYPES)
                         ->directory('clients')
                         ->helperText('If uploaded, the logo will be shown. If not, the name will be used.'),
                     TextInput::make('link')
@@ -321,6 +375,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
                     FileUpload::make('image')
                         ->label('Image')
                         ->image()
+                        ->acceptedFileTypes(self::IMAGE_TYPES)
                         ->directory('gallery')
                         ->required(),
                     TextInput::make('caption')
@@ -623,16 +678,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
                 $host = config('database.connections.mysql.host');
                 $port = config('database.connections.mysql.port');
 
-                $mysqlPath = MainSiteData::getValue('mysql_binary_path', '');
-
-                $isWindows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
-                $executable = $isWindows ? 'mysqldump.exe' : 'mysqldump';
-
-                if (! empty($mysqlPath)) {
-                    $mysqlDumpCmd = rtrim($mysqlPath, '/\\').DIRECTORY_SEPARATOR.$executable;
-                } else {
-                    $mysqlDumpCmd = app(MainSiteSetup::class)->autoDetectMysqlPath('mysqldump');
-                }
+                $mysqlDumpCmd = $this->mysqlBinary('mysqldump');
 
                 if (! is_dir(base_path('backups'))) {
                     mkdir(base_path('backups'), 0755, true);
@@ -717,9 +763,10 @@ class MainSiteSetup extends Component implements HasActions, HasForms
 
     public function downloadBackupFile(string $name)
     {
-        $name = basename($name);
-        $path = base_path('backups/'.$name);
-        if (file_exists($path)) {
+        $this->authorizeBackups();
+
+        $path = $this->backupPath($name);
+        if ($path) {
             return response()->download($path);
         }
 
@@ -728,9 +775,10 @@ class MainSiteSetup extends Component implements HasActions, HasForms
 
     public function deleteBackupFile($fileName)
     {
-        $fileName = basename($fileName);
-        $path = base_path('backups/'.$fileName);
-        if (file_exists($path)) {
+        $this->authorizeBackups();
+
+        $path = $this->backupPath($fileName);
+        if ($path) {
             unlink($path);
             flash()->success("Backup {$fileName} deleted successfully!");
         }
@@ -738,10 +786,11 @@ class MainSiteSetup extends Component implements HasActions, HasForms
 
     public function restoreFromBackup($fileName)
     {
-        $fileName = basename($fileName);
-        $path = base_path('backups/'.$fileName);
+        $this->authorizeBackups();
 
-        if (! file_exists($path)) {
+        $path = $this->backupPath($fileName);
+
+        if (! $path) {
             flash()->error('Backup file not found on disk.');
 
             return;
@@ -753,16 +802,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
         $host = config('database.connections.mysql.host');
         $port = config('database.connections.mysql.port');
 
-        $mysqlPath = MainSiteData::getValue('mysql_binary_path', '');
-
-        $isWindows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
-        $executable = $isWindows ? 'mysql.exe' : 'mysql';
-
-        if (! empty($mysqlPath)) {
-            $mysqlCmd = rtrim($mysqlPath, '/\\').DIRECTORY_SEPARATOR.$executable;
-        } else {
-            $mysqlCmd = $this->autoDetectMysqlPath('mysql');
-        }
+        $mysqlCmd = $this->mysqlBinary('mysql');
 
         $args = [
             $mysqlCmd,
@@ -776,6 +816,15 @@ class MainSiteSetup extends Component implements HasActions, HasForms
         }
 
         $args[] = $dbName;
+
+        // A damaged or empty program exits without an error, which would look like a restore.
+        $check = new \Symfony\Component\Process\Process([$mysqlCmd, '--version']);
+        $check->run();
+        if (! $check->isSuccessful() || trim($check->getOutput()) === '') {
+            flash()->error(__('Restore not started: the MySQL client program is missing or damaged.'));
+
+            return;
+        }
 
         $fileHandle = fopen($path, 'r');
         $process = new \Symfony\Component\Process\Process($args);
@@ -840,7 +889,7 @@ class MainSiteSetup extends Component implements HasActions, HasForms
         }
     }
 
-    public function autoDetectMysqlPath(string $binary = 'mysqldump'): string
+    private function autoDetectMysqlPath(string $binary = 'mysqldump'): string
     {
         $isWindows = strtoupper(substr(PHP_OS, 0, 3)) === 'WIN';
 

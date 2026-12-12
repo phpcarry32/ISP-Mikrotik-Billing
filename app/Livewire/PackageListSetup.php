@@ -44,11 +44,19 @@ class PackageListSetup extends Component
 
     public $packagesData = [];
 
-    public function mount(): void
+    /**
+     * Runs on every request, so it covers each action as well as the page.
+     * Resellers manage their own packages at reseller.packages.index.
+     */
+    public function boot(): void
     {
-        if (! hasAccess(['Super Admin'], ['package-setup'])) {
+        if (auth()->user()?->reseller !== null || ! hasAccess(['Super Admin'], ['package-setup'])) {
             abort(403, 'Unauthorized action.');
         }
+    }
+
+    public function mount(): void
+    {
         $this->reset([
             'package_id', 'package_name', 'price', 'description', 'plan_label', 'speed',
             'features_text', 'is_featured', 'show_on_site', 'sort_order',
@@ -60,7 +68,7 @@ class PackageListSetup extends Component
 
     public function dataRender()
     {
-        $this->packagesData = PackageList::with('router')->orderBy('sort_order')->orderBy('price')->get()->toArray();
+        $this->packagesData = PackageList::with('router:id,router_name')->orderBy('sort_order')->orderBy('price')->get()->toArray();
     }
 
     protected function rules(): array
@@ -94,8 +102,17 @@ class PackageListSetup extends Component
         }
     }
 
+    private function authorizeEdit(): void
+    {
+        abort_unless(hasAccess(['Super Admin'], ['edit-package', 'package-setup-edit']), 403);
+    }
+
     public function createPackage(): void
     {
+        if ($this->package_id) {
+            $this->authorizeEdit();
+        }
+
         $this->validate();
         \Log::info('PackageListSetup: Starting createPackage for id='.($this->package_id ?? 'NEW').' name='.$this->package_name);
 
@@ -192,6 +209,8 @@ class PackageListSetup extends Component
 
     public function editPackage(int $id): void
     {
+        $this->authorizeEdit();
+
         $package = PackageList::findOrFail($id);
         $this->package_id = $id;
         $this->package_name = $package->package;
@@ -212,6 +231,8 @@ class PackageListSetup extends Component
 
     public function deletePackage(int $id): void
     {
+        abort_unless(hasAccess(['Super Admin'], ['delete-package', 'package-setup-delete']), 403);
+
         $package = PackageList::findOrFail($id);
 
         // Remove from MikroTik routers first if push was enabled

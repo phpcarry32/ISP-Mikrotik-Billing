@@ -26,12 +26,14 @@ class RouterDashboard extends Component
     public string $error = '';
     public string $connectionType = '';
 
+    /** Runs on every request, so it covers each action as well as the page. */
+    public function boot(): void
+    {
+        abort_unless(hasAccess(['Super Admin'], ['mikrotik-setup']), 403, 'Unauthorized action.');
+    }
+
     public function mount(?int $id = null)
     {
-        if (! hasAccess(['Super Admin'], ['mikrotik-setup'])) {
-            abort(403, 'Unauthorized action.');
-        }
-
         if ($id) {
             $this->routerId = $id;
             $router = RouterList::find($id);

@@ -25,7 +25,7 @@ class CustomersController extends Controller
         if ($request->ajax()) {
             $statusFilter = ['pending', 'disable', 'free', 'inactive'];
 
-            $data = CustomersInfo::with(['billing', 'pppUser', 'customerAddress']);
+            $data = CustomersInfo::visibleTo(auth()->user())->with(['billing', 'pppUser', 'customerAddress']);
 
             // Filter logic
             switch ($request->filter) {
@@ -116,7 +116,7 @@ class CustomersController extends Controller
                 ->addColumn('disable_details', function ($row) {
                     return 'Disable Time:'.$row->disable_count.'<br> Auto Disable:'.($row->billing->auto_disable ?? '').' <br> Extra Month:'.($row->billing->auto_disable_month ?? '');
                 })
-                ->rawColumns(['customers_address', 'action', 'disable_details'])
+                ->rawColumns(['action', 'disable_details'])
                 ->make(true);
         }
 
@@ -145,7 +145,7 @@ class CustomersController extends Controller
     public function show(string $id)
     {
         $unique_id = decrypt($id);
-        $data = CustomersInfo::where('customer_unique_id', $unique_id)
+        $data = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', $unique_id)
             ->join('billing_infos', 'customers_infos.customer_unique_id', '=', 'billing_infos.customer_bill_unique_id')
             ->leftJoin('p_p_p_secrets', 'p_p_p_secrets.id', '=', 'customers_infos.ppp_user_id')
             ->select('customers_infos.customer_unique_id', 'customers_infos.customer_name', 'billing_infos.*', 'p_p_p_secrets.username as username')
@@ -176,7 +176,8 @@ class CustomersController extends Controller
             ]);
         }
 
-        $customer = CustomersInfo::where('customer_unique_id', $unique_id)
+        $customer = CustomersInfo::visibleTo(auth()->user())
+            ->where('customer_unique_id', $unique_id)
             ->with('pppUser')
             ->first();
 
@@ -218,35 +219,11 @@ class CustomersController extends Controller
             }
 
             if ($customer->pppUser) {
-                if (! empty($customer->pppUser->router_name)) {
-                    // 4. Call enablePPPSecret in Mikrotik (throws on failure)
-                    app(MikrotikController::class)->enablePPPSecret(
-                        $unique_id,
-                        $customer->pppUser->router_name,
-                        $customer->pppUser->username
-                    );
-
-                    // 5. Restore the profile on the router
-                    app(MikrotikController::class)->updatePPPSecret(
-                        $customer->pppUser->router_name,
-                        $customer->pppUser->username,
-                        'profile',
-                        $customer->pppUser->profile
-                    );
-
-                    // 6. Kick any active session (non-critical)
-                    try {
-                        app(MikrotikController::class)->singleWrite(
-                            $customer->pppUser->router_name,
-                            '/ppp active remove [find name="'.$customer->pppUser->username.'"]'
-                        );
-                    } catch (\Exception $e) {
-                        \Log::debug('customerEnable: active session removal skipped: '.$e->getMessage());
-                    }
-                }
-
-                // 7. Sync ppp_secrets.status
+                // 4. Sync ppp_secrets.status
                 PPPSecrets::where('id', $customer->ppp_user_id)->update(['status' => 'active']);
+
+                // 5. Enable on the router, restore the profile and reset the session (throws on failure)
+                $customer->setRouterAccess(true);
             }
 
             \DB::commit();
@@ -255,7 +232,7 @@ class CustomersController extends Controller
                 'success' => true,
                 'message' => 'Customer enabled successfully'.($customer->pppUser ? ' and PPP secret activated' : ''),
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \DB::rollBack();
             \Log::error("customerEnable failed for {$unique_id}: ".$e->getMessage());
 
@@ -271,9 +248,12 @@ class CustomersController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        // return response()->json(\decrypt($id));
+        abort_unless(hasAccess(['Super Admin'], ['update-bill']), 403);
+
         try {
-            BillingInfo::where('customer_bill_unique_id', decrypt($id))->update([
+            $customer = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', decrypt($id))->firstOrFail();
+
+            BillingInfo::where('customer_bill_unique_id', $customer->customer_unique_id)->update([
                 'monthly_rent' => $request->monthly_rent,
                 'additional_charge' => $request->additional_charge,
                 'discount' => $request->discount,
@@ -295,12 +275,14 @@ class CustomersController extends Controller
      */
     public function destroy(string $id)
     {
+        abort_unless(hasAccess(['Super Admin'], ['delete-customer']), 403);
+
         try {
             // Decrypt the ID
             $decryptedId = decrypt($id);
 
             // Find the customer and eager-load the PPP user relationship
-            $customerDelete = CustomersInfo::where('customer_unique_id', $decryptedId)->with('pppUser')->first();
+            $customerDelete = CustomersInfo::visibleTo(auth()->user())->where('customer_unique_id', $decryptedId)->with('pppUser')->first();
 
             // If customer not found, return an error response
             if (! $customerDelete) {
@@ -309,26 +291,15 @@ class CustomersController extends Controller
 
             \DB::beginTransaction();
 
-            // Check if PPP User exists and delete it from Mikrotik and database (throws on failure)
-            $pppUser = $customerDelete->pppUser;
-            if ($pppUser) {
-                if (! empty($pppUser->router_name)) {
-                    app(MikrotikController::class)->removePPPSecret(
-                        $decryptedId,
-                        $pppUser->router_name,
-                        $pppUser->username
-                    );
-                }
-                $pppUser->delete();
-            }
-
-            // Delete the customer
+            // Delete locally, then on the router (throws on failure, which undoes the local delete)
+            $customerDelete->pppUser?->delete();
             $customerDelete->delete();
+            $customerDelete->removeFromRouter();
 
             \DB::commit();
 
             return response()->json(['success' => true, 'message' => 'Customer deleted successfully']);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \DB::rollBack();
             \Log::error('Customer destroy failed: '.$e->getMessage());
 

@@ -11,7 +11,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 
 class Register extends BaseRegister
@@ -79,7 +78,7 @@ class Register extends BaseRegister
 
     protected function handleRegistration(#[SensitiveParameter] array $data): Model
     {
-        return DB::transaction(function () use ($data) {
+        return CustomersInfo::createWithNextId(function (string $newId) use ($data) {
             // 1. Create PPPSecrets
             $pppUser = new PPPSecrets;
             $pppUser->username = $data['username'];
@@ -88,25 +87,7 @@ class Register extends BaseRegister
             $pppUser->service = 'pppoe';
             $pppUser->save();
 
-            // 2. Generate customer_unique_id
-            $prefix = siteUrlSettings('customer_id_prefix') ?: 'FCNET';
-            $lastCustomer = CustomersInfo::orderBy('id', 'desc')->value('customer_unique_id');
-            if ($lastCustomer) {
-                if (str_starts_with($lastCustomer, $prefix)) {
-                    $lastId = (int) substr($lastCustomer, strlen($prefix));
-                } else {
-                    if (preg_match('/(\d+)$/', $lastCustomer, $matches)) {
-                        $lastId = (int) $matches[1];
-                    } else {
-                        $lastId = 99;
-                    }
-                }
-                $newId = $prefix . ($lastId + 1);
-            } else {
-                $newId = $prefix . '100';
-            }
-
-            // 3. Create CustomersInfo
+            // 2. Create CustomersInfo
             $customer = new CustomersInfo;
             $customer->customer_unique_id = $newId;
             $customer->customer_name = $data['customer_name'];
@@ -117,7 +98,7 @@ class Register extends BaseRegister
             $customer->connection_date = now()->toDateString();
             $customer->save();
 
-            // 4. Create BillingInfo
+            // 3. Create BillingInfo
             $billing = new BillingInfo;
             $billing->customer_bill_unique_id = $newId;
             $billing->billing_type = 'prepaid';
@@ -133,7 +114,7 @@ class Register extends BaseRegister
             $billing->due_amount = 0;
             $billing->save();
 
-            // 5. Create OfficialInfo
+            // 4. Create OfficialInfo
             $official = new OfficialInfo;
             $official->customer_office_unique_id = $newId;
             $official->billing_type = 'prepaid';

@@ -60,7 +60,7 @@ class GenericSnmpDriver implements OltDriverInterface
         if ($reachablePort) {
             return [
                 'success' => true,
-                'message' => "IP {$device->ip_address} is reachable on port {$reachablePort}. SNMP read: " . ($priorError ?: 'No SNMP reply'),
+                'message' => "IP {$device->ip_address} answers on port {$reachablePort}, but SNMP was not verified (" . ($priorError ?: 'no SNMP reply') . ').',
             ];
         }
 
@@ -70,51 +70,42 @@ class GenericSnmpDriver implements OltDriverInterface
         ];
     }
 
-    public function syncPonPorts(OltDevice $device): array
+    /**
+     * Only the connection test talks to the OLT. The vendor specific parts below are not written yet,
+     * so they must say so: a made-up reading or reboot would mislead a technician.
+     */
+    protected function notSupported(string $what): array
     {
         return [
-            'success' => true,
-            'message' => 'Ports synced (SNMP Walk)',
-            'ports' => [],
+            'success' => false,
+            'supported' => false,
+            'message' => "{$what} is not supported for this OLT yet. Nothing was sent to the device.",
         ];
+    }
+
+    public function syncPonPorts(OltDevice $device): array
+    {
+        return $this->notSupported('Reading PON ports');
     }
 
     public function syncOnus(OltDevice $device): array
     {
-        return [
-            'success' => true,
-            'message' => 'ONUs synced',
-            'count' => 0,
-        ];
+        return $this->notSupported('Reading ONUs');
     }
 
     public function getOnuOpticalInfo(OltOnu $onu): array
     {
-        return [
-            'success' => true,
-            'rx_power' => $onu->rx_power ?? -19.50,
-            'tx_power' => $onu->tx_power ?? 2.15,
-            'olt_rx_power' => $onu->olt_rx_power ?? -22.10,
-            'voltage' => $onu->voltage ?? 3.28,
-            'temperature' => $onu->temperature ?? 36.5,
-            'status' => $onu->status ?: 'online',
-        ];
+        return $this->notSupported('Reading the optical signal');
     }
 
     public function getPendingOnus(OltDevice $device): array
     {
-        return [
-            'success' => true,
-            'pending' => [],
-        ];
+        return $this->notSupported('Discovering new ONUs');
     }
 
     public function rebootOnu(OltOnu $onu): array
     {
-        return [
-            'success' => true,
-            'message' => "Reboot command dispatched for ONU {$onu->sn} ({$onu->frame_slot_port}:{$onu->onu_id})",
-        ];
+        return $this->notSupported('Rebooting an ONU');
     }
 }
 

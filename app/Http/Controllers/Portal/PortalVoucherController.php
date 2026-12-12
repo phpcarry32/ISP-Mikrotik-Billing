@@ -65,6 +65,14 @@ class PortalVoucherController extends Controller
 
         DB::beginTransaction();
         try {
+            // Re-read under a lock: two requests could both have seen it as unused above.
+            $voucher = Voucher::whereKey($voucher->id)->lockForUpdate()->first();
+            if (! $voucher?->isUnused()) {
+                DB::rollBack();
+
+                return back()->withInput()->withErrors(['code' => 'This voucher has already been used.']);
+            }
+
             // If it's a package-based voucher, update customer package, billing, and PPP profile first
             if ($voucher->type === 'package_based' && $voucher->package_id) {
                 $package = $voucher->package;

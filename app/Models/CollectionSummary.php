@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
 
@@ -24,6 +25,29 @@ class CollectionSummary extends Model
         'bill_month',
         'invoice_no',
     ];
+
+    protected static function booted(): void
+    {
+        // invoice_no is NOT NULL and unique, so every way of recording a payment needs one.
+        static::creating(function (self $collection) {
+            $collection->invoice_no ??= self::nextInvoiceNumber();
+        });
+    }
+
+    /**
+     * The row lock makes simultaneous payments queue for a number instead of both taking the same one.
+     */
+    public static function nextInvoiceNumber(): int
+    {
+        return DB::transaction(function () {
+            $last = (int) DB::table('invoice_sequences')->where('name', 'collection')->lockForUpdate()->value('value');
+            // Imported payments can carry their own, higher, invoice numbers.
+            $next = max($last, (int) self::max('invoice_no')) + 1;
+            DB::table('invoice_sequences')->where('name', 'collection')->update(['value' => $next]);
+
+            return $next;
+        });
+    }
 
     public function customer()
     {

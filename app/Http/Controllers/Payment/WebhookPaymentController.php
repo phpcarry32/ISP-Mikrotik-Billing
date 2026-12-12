@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Payment;
 
+use App\Exceptions\DuplicatePaymentException;
 use App\Http\Controllers\Controller;
 use App\Models\CollectionSummary;
 use App\Models\CustomersInfo;
@@ -78,7 +79,7 @@ class WebhookPaymentController extends Controller
         // ── Gate 5: Server-side Query Payment verification via bKash API ───────
         // Do NOT trust the IPN payload alone; confirm with bKash's own Query API.
         try {
-            $verified = $this->verifyBkashTransaction($trxId, (float) $amount);
+            $verified = $this->verifyBkashTransaction($trxId, (float) $amount, empty($webhookSecret) ? (string) $payerReference : null);
         } catch (\Exception $e) {
             Log::error('bKash IPN Query Payment API call failed: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => 'Gateway verification failed'], 502);
@@ -103,6 +104,8 @@ class WebhookPaymentController extends Controller
         try {
             $this->paymentService->processSuccessPayment($customer, (float) $amount, 'bkash', $trxId);
             return response()->json(['status' => 'success', 'message' => 'Payment processed successfully']);
+        } catch (DuplicatePaymentException) {
+            return response()->json(['status' => 'ignored', 'message' => 'Transaction already processed']);
         } catch (\Exception $e) {
             Log::error('bKash IPN processing failed: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => 'Internal server error'], 500);
@@ -114,7 +117,7 @@ class WebhookPaymentController extends Controller
      * Returns true only if the gateway confirms the payment as completed and
      * the gateway-returned amount matches the IPN-reported amount.
      */
-    private function verifyBkashTransaction(string $trxId, float $ipnAmount): bool
+    private function verifyBkashTransaction(string $trxId, float $ipnAmount, ?string $mustBelongTo = null): bool
     {
         $config  = $this->getBkashConfig();
         $apiType = siteUrlSettings('payment_bkash_api_type') ?: 'tokenized';
@@ -157,7 +160,11 @@ class WebhookPaymentController extends Controller
             || in_array($gatewayStatus, ['completed', 'successful', 'success'], true);
         $amountOk = abs($gatewayAmount - $ipnAmount) < 0.01;
 
-        return $statusOk && $amountOk;
+        // An unsigned notification could name any customer for someone else's payment, so bKash
+        // itself has to confirm the reference.
+        $referenceOk = $mustBelongTo === null || (string) ($res['payerReference'] ?? '') === $mustBelongTo;
+
+        return $statusOk && $amountOk && $referenceOk;
     }
 
     /**
@@ -179,7 +186,13 @@ class WebhookPaymentController extends Controller
      */
     public function handleSmsReceiver(Request $request)
     {
-        // Log the SMS payload (Sanctum auth handles token verification)
+        // A token alone is not enough: anyone who can register can create one, and this endpoint
+        // marks bills as paid on the strength of the text it is sent.
+        $user = $request->user();
+        if (! $user || $user->reseller || ! hasAccess(['Super Admin'], ['payment-collection'])) {
+            return response()->json(['status' => 'error', 'message' => 'Forbidden'], 403);
+        }
+
         Log::info('MFS SMS Forwarder Webhook received payload: ' . json_encode($request->all()));
 
         $sender = $request->input('sender') ?? $request->input('from') ?? $request->input('sender_name') ?? '';
@@ -247,9 +260,12 @@ class WebhookPaymentController extends Controller
                 'gateway' => $gateway,
                 'transaction_id' => $trxId
             ]);
+        } catch (DuplicatePaymentException) {
+            // The phone app resends messages after a connection drop.
+            return response()->json(['status' => 'ignored', 'message' => 'Transaction already processed']);
         } catch (\Exception $e) {
             Log::error("Failed to process MFS SMS payment: " . $e->getMessage());
-            return response()->json(['status' => 'error', 'message' => 'Payment process exception: ' . $e->getMessage()], 500);
+            return response()->json(['status' => 'error', 'message' => 'Payment could not be processed'], 500);
         }
     }
 

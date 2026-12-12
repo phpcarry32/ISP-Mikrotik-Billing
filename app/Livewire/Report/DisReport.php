@@ -9,19 +9,30 @@ use Yajra\DataTables\DataTables;
 
 class DisReport extends Component
 {
-    public function mount()
+    private function authorizeReport(): void
     {
         if (! hasAccess(['Super Admin'], ['all-customer'])) {
             abort(403, 'Unauthorized action.');
         }
+    }
+
+    public function mount()
+    {
+        $this->authorizeReport();
 
         return true;
     }
 
     public function getData(Request $request)
     {
+        // Routed to directly, so mount() never runs here.
+        $this->authorizeReport();
+        $reseller = auth()->user()->reseller;
+
         if ($request->ajax()) {
-            $data = CustomersInfo::with(['billing', 'package', 'customerAddress', 'official', 'pppUser'])->where('status', 'active')->get();
+            $data = CustomersInfo::with(['billing', 'package', 'customerAddress', 'official', 'pppUser'])->where('status', 'active')
+                ->when($reseller, fn ($query) => $query->where('reseller_id', $reseller->id))
+                ->get();
 
             return DataTables::of($data)
                 ->addIndexColumn()

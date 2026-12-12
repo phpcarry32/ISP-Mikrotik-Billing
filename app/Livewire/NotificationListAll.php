@@ -21,6 +21,12 @@ class NotificationListAll extends Component
 
     protected $queryString = ['search', 'statusFilter', 'titleFilter', 'typeFilter', 'readByFilter'];
 
+    /** Same audience as the menu entry. Runs on every request, so it covers each action. */
+    public function boot(): void
+    {
+        abort_unless(auth()->user()?->hasAnyRole(['Super Admin', 'Admin']) && ! auth()->user()->reseller, 403);
+    }
+
     public function updatingSearch()
     {
         $this->resetPage();

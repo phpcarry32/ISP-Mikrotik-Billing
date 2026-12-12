@@ -13,8 +13,24 @@ class NotificationList extends Component
 
     public $notifications = [];
 
+    /** Same rule as the notifications link in the account menu. */
+    private function canViewNotifications(): bool
+    {
+        return hasAccess(['Super Admin', 'Admin']) && auth()->user()->reseller === null;
+    }
+
+    private function authorizeNotifications(): void
+    {
+        abort_unless($this->canViewNotifications(), 403);
+    }
+
     public function mount()
     {
+        // The bell is embedded in pages, so hide the count rather than fail the page.
+        if (! $this->canViewNotifications()) {
+            return;
+        }
+
         static $count = null;
         if ($count === null) {
             $count = NotificationLogs::whereNull('read_by')->count();
@@ -24,6 +40,8 @@ class NotificationList extends Component
 
     public function loadNotifications()
     {
+        $this->authorizeNotifications();
+
         $this->notifications = NotificationLogs::latest()->take(5)->get();
 
         $this->notificationCount = NotificationLogs::whereNull('read_by')->count();
@@ -31,6 +49,8 @@ class NotificationList extends Component
 
     public function markAsRead($id)
     {
+        $this->authorizeNotifications();
+
         NotificationLogs::where('id', $id)->update([
             'read_by' => Auth::user()->name,
             'read_at' => Carbon::now(),
@@ -45,6 +65,8 @@ class NotificationList extends Component
 
     public function markAllAsRead()
     {
+        $this->authorizeNotifications();
+
         NotificationLogs::whereNull('read_by')->update([
             'read_by' => Auth::user()->name,
             'read_at' => Carbon::now(),

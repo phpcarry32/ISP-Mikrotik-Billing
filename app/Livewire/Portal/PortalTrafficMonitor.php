@@ -3,12 +3,16 @@
 namespace App\Livewire\Portal;
 
 use App\Http\Controllers\MikrotikController;
+use App\Models\PPPSecrets;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class PortalTrafficMonitor extends Component
 {
+    #[Locked]
     public string $selectedRouter = '';
 
+    #[Locked]
     public string $selectedInterface = '';
 
     // UI Data
@@ -16,8 +20,10 @@ class PortalTrafficMonitor extends Component
 
     public float $txSpeed = 0;
 
+    #[Locked]
     public float $lastPollTime = 0;
 
+    #[Locked]
     public float $lastResolveTime = 0;
 
     public function mount(): void
@@ -65,11 +71,12 @@ class PortalTrafficMonitor extends Component
                 }
             }
             
-            // Fallback: look for any name containing the username inside brackets or containing username
+            // Fallback: a second session is named <pppoe-USERNAME-1>. Never match a longer name, it is
+            // another customer's session ("ali" must not see "alim", nor a customer called "ali-1").
             foreach ($interfaces as $iface) {
                 $name = $iface['name'] ?? '';
-                $lowerName = strtolower($name);
-                if (str_contains($lowerName, $lowerUser)) {
+                if (preg_match('/^<(?:pppoe|l2tp|sstp|pptp|ovpn)-('.preg_quote($lowerUser, '/').'-\d+)>$/', strtolower($name), $m)
+                    && ! PPPSecrets::where('router_name', $routerName)->where('username', $m[1])->exists()) {
                     return $name;
                 }
             }

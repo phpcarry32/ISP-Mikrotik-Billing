@@ -30,17 +30,18 @@ class OltDeviceController extends Controller
             'brand' => 'required|string',
             'model' => 'nullable|string',
             'ip_address' => 'required|ip',
-            'snmp_port' => 'nullable|integer',
+            'snmp_port' => 'nullable|integer|min:1|max:65535',
             'snmp_community' => 'nullable|string',
             'snmp_version' => 'nullable|string',
-            'telnet_port' => 'nullable|integer',
-            'ssh_port' => 'nullable|integer',
+            'telnet_port' => 'nullable|integer|min:1|max:65535',
+            'ssh_port' => 'nullable|integer|min:1|max:65535',
             'username' => 'nullable|string',
             'password' => 'nullable|string',
             'enable_password' => 'nullable|string',
         ]);
 
-        $device = OltDevice::create($validated);
+        // Blank fields fall back to the database defaults (SNMP columns cannot be empty).
+        $device = OltDevice::create(array_filter($validated, fn ($value) => filled($value)));
 
         return redirect()->route('network.olts.index')->with('success', "OLT device '{$device->name}' registered successfully.");
     }
@@ -66,21 +67,21 @@ class OltDeviceController extends Controller
             'brand' => 'required|string',
             'model' => 'nullable|string',
             'ip_address' => 'required|ip',
-            'snmp_port' => 'nullable|integer',
+            'snmp_port' => 'nullable|integer|min:1|max:65535',
             'snmp_community' => 'nullable|string',
             'snmp_version' => 'nullable|string',
-            'telnet_port' => 'nullable|integer',
-            'ssh_port' => 'nullable|integer',
+            'telnet_port' => 'nullable|integer|min:1|max:65535',
+            'ssh_port' => 'nullable|integer|min:1|max:65535',
             'username' => 'nullable|string',
             'password' => 'nullable|string',
             'enable_password' => 'nullable|string',
         ]);
 
-        if (empty($validated['password'])) {
-            unset($validated['password']);
-        }
-        if (empty($validated['enable_password'])) {
-            unset($validated['enable_password']);
+        // Blank means "keep": secrets are never shown in the form, the SNMP columns cannot be empty.
+        foreach (['password', 'enable_password', 'snmp_port', 'snmp_community', 'snmp_version'] as $field) {
+            if (blank($validated[$field] ?? null)) {
+                unset($validated[$field]);
+            }
         }
 
         $olt->update($validated);
@@ -120,17 +121,21 @@ class OltDeviceController extends Controller
     public function syncDevice(OltDevice $olt)
     {
         $driver = OltDriverManager::make($olt);
-        $test = $driver->testConnection($olt);
+        $ports = $driver->syncPonPorts($olt);
+        $onus = $ports['success'] ? $driver->syncOnus($olt) : $ports;
 
-        if (!$test['success']) {
-            return back()->with('error', "Cannot sync: " . $test['message']);
-        }
-
-        $olt->update([
-            'status' => 'online',
-            'last_polled_at' => now(),
+        OltConfigJob::create([
+            'olt_device_id' => $olt->id,
+            'action' => 'sync_device',
+            'status' => $onus['success'] ? 'completed' : 'failed',
+            'log_output' => $onus['message'],
+            'initiated_by' => auth()->user()->name ?? 'System',
         ]);
 
-        return back()->with('success', "OLT synced successfully. Hardware responsive.");
+        if ($onus['success']) {
+            $olt->update(['status' => 'online', 'last_polled_at' => now()]);
+        }
+
+        return back()->with($onus['success'] ? 'success' : 'error', $onus['message']);
     }
 }

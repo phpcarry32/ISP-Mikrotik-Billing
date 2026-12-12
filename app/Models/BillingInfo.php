@@ -30,6 +30,7 @@ class BillingInfo extends Model
         'due_amount',
         'total_due_amount',
         'total_amount',
+        'last_rollover_month',
     ];
 
     // In Billing model

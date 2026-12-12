@@ -2,21 +2,16 @@
 
 namespace App\Http\Controllers\Payment;
 
+use App\Exceptions\DuplicatePaymentException;
 use App\Http\Controllers\Controller;
-use App\Models\CustomersInfo;
-use App\Services\PaymentService;
+use App\Models\PaymentIntent;
+use App\Services\GatewayPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use PayBridge\Payment\Facades\PayBridge;
 
 class PayBridgePaymentController extends Controller
 {
-    protected PaymentService $paymentService;
-
-    public function __construct(PaymentService $paymentService)
-    {
-        $this->paymentService = $paymentService;
-    }
+    public function __construct(protected GatewayPaymentService $gateways) {}
 
     /**
      * Handle Success redirect from Gateway (as expected by PayBridge drivers)
@@ -31,13 +26,7 @@ class PayBridgePaymentController extends Controller
      */
     public function fail(Request $request, string $gateway)
     {
-        $msg = $request->input('message', $request->input('error', 'Payment was cancelled or failed.'));
-        $pending = session('paybridge_pending_payment');
-        if (($pending['source'] ?? null) === 'quick_pay') {
-            return redirect()->route('quick.pay')->with('error', $msg);
-        }
-        return redirect()->route('filament.portal.pages.pay-bill')
-            ->with('error', $msg);
+        return $this->backToPayment('error', 'Payment was cancelled or failed.');
     }
 
     /**
@@ -45,26 +34,20 @@ class PayBridgePaymentController extends Controller
      */
     public function cancel(Request $request, string $gateway)
     {
-        $pending = session('paybridge_pending_payment');
-        if (($pending['source'] ?? null) === 'quick_pay') {
-            return redirect()->route('quick.pay')->with('info', 'পেমেন্ট বাতিল করা হয়েছে।');
-        }
-        return redirect()->route('filament.portal.pages.pay-bill')
-            ->with('error', 'Payment was cancelled.');
+        return $this->backToPayment('error', 'Payment was cancelled.');
     }
-
 
     /**
      * Generic callback handler for gateways configured with /payment/{gateway}/callback
      */
     public function callback(Request $request, string $gateway)
     {
-        $status = $request->input('status', $request->query('status', ''));
-        if (in_array(strtolower($status), ['cancel', 'cancelled', 'canceled'])) {
+        $status = is_string($request->input('status')) ? strtolower($request->input('status')) : '';
+        if (in_array($status, ['cancel', 'cancelled', 'canceled'])) {
             return $this->cancel($request, $gateway);
         }
 
-        if (in_array(strtolower($status), ['fail', 'failed', 'error'])) {
+        if (in_array($status, ['fail', 'failed', 'failure', 'error'])) {
             return $this->fail($request, $gateway);
         }
 
@@ -72,76 +55,31 @@ class PayBridgePaymentController extends Controller
     }
 
     /**
-     * Server-to-server IPN / Webhooks
+     * Server-to-server IPN / Webhooks.
+     *
+     * The payload is never credited as received: several drivers accept any payload that says
+     * "success", so the gateway is always asked directly.
      */
     public function webhook(Request $request, string $gateway)
     {
         try {
-            $response = PayBridge::driver($gateway)->webhook($request->all());
-
-            if (! empty($response['success'])) {
-                $trxId = $response['transaction_id'] ?? $request->input('tran_id') ?? ('PB_' . uniqid());
-                $amount = (float) ($response['amount'] ?? 0);
-
-                // Find customer by payer reference or transaction ID pattern
-                $customer = null;
-                if ($request->filled('payerReference')) {
-                    $customer = CustomersInfo::where('customer_unique_id', $request->input('payerReference'))->first();
-                }
-
-                if ($customer && $amount > 0) {
-                    if (\App\Models\CollectionSummary::where('transaction_id', $trxId)->exists()) {
-                        activity('payment')
-                            ->event('duplicate_payment')
-                            ->performedOn($customer)
-                            ->causedBy($customer?->user)
-                            ->withProperties([
-                                'attributes' => [
-                                    'customer_unique_id' => $customer->customer_unique_id,
-                                    'customer_name'      => $customer->customer_name,
-                                    'mobile'             => $customer->mobile,
-                                    'gateway'            => $gateway,
-                                    'transaction_id'     => $trxId,
-                                    'amount'             => number_format($amount, 2),
-                                    'ip_address'         => $request->ip(),
-                                    'status'             => 'duplicate_blocked',
-                                ]
-                            ])
-                            ->log("PayBridge webhook duplicate transaction [{$trxId}] ignored for customer {$customer->customer_name} (ID: {$customer->customer_unique_id}).");
-
-                        return response()->json(['success' => true, 'message' => 'Already processed'], 200);
-                    }
-
-                    $this->paymentService->processSuccessPayment($customer, $amount, $gateway, $trxId);
-
-                    activity('payment')
-                        ->event('payment_success')
-                        ->performedOn($customer)
-                        ->causedBy($customer?->user)
-                        ->withProperties([
-                            'attributes' => [
-                                'customer_unique_id' => $customer->customer_unique_id,
-                                'customer_name'      => $customer->customer_name,
-                                'mobile'             => $customer->mobile,
-                                'gateway'            => $gateway,
-                                'amount'             => number_format($amount, 2),
-                                'transaction_id'     => $trxId,
-                                'ip_address'         => $request->ip(),
-                            ]
-                        ])
-                        ->log("Payment of BDT {$amount} received successfully via {$gateway} webhook for customer {$customer->customer_name} (ID: {$customer->customer_unique_id}). TrxID: {$trxId}");
-                }
-
-                return response()->json(['success' => true, 'message' => 'Processed successfully'], 200);
-            }
-
-            Log::warning("PayBridge invalid webhook signature for {$gateway}", $request->all());
-            return response()->json(['success' => false, 'message' => 'Invalid Webhook Signature'], 400);
-
+            $result = $this->gateways->confirm($gateway, $this->verificationData($request));
+        } catch (DuplicatePaymentException) {
+            return response()->json(['success' => true, 'message' => 'Already processed']);
         } catch (\Throwable $e) {
-            Log::error("PayBridge webhook error for {$gateway}: " . $e->getMessage());
+            Log::error("PayBridge webhook error for {$gateway}: ".$e->getMessage());
+
+            // A 5xx makes the gateway deliver the notification again.
             return response()->json(['error' => 'Server Error'], 500);
         }
+
+        if ($result['status'] !== 'paid') {
+            return response()->json(['success' => false, 'message' => 'Payment could not be verified'], 400);
+        }
+
+        $this->logPayment($result['intent'], $request, 'webhook');
+
+        return response()->json(['success' => true, 'message' => 'Processed successfully']);
     }
 
     /**
@@ -149,135 +87,72 @@ class PayBridgePaymentController extends Controller
      */
     protected function processVerification(Request $request, string $gateway)
     {
-        Log::info("PayBridge verifying payment for [{$gateway}]", [
-            'query' => $request->query(),
-            'body'  => $request->except(['password', 'app_secret', 'secret']),
-        ]);
-
         try {
-            // Strictly passes payload to PayBridge driver for cryptographic signature verification
-            $verifyData = array_merge($request->query(), $request->all());
-            $response = PayBridge::driver($gateway)->verify($verifyData);
-
-            if (! empty($response['success'])) {
-                $customerId = session('paybridge_customer_id');
-                $amount = (float) ($response['amount'] ?? session('paybridge_amount', 0));
-                $trxId = $response['transaction_id'] 
-                    ?? $request->input('trxID') 
-                    ?? $request->input('tran_id') 
-                    ?? $request->input('val_id') 
-                    ?? ('PB_' . uniqid());
-
-                $customer = null;
-                if ($customerId) {
-                    $customer = CustomersInfo::find($customerId);
-                }
-
-                // Fallback resolution from session customer unique id
-                if (! $customer && session('paybridge_customer_unique_id')) {
-                    $customer = CustomersInfo::where('customer_unique_id', session('paybridge_customer_unique_id'))->first();
-                }
-
-                // Fallback resolution from request payerReference
-                if (! $customer && $request->filled('payerReference')) {
-                    $customer = CustomersInfo::where('customer_unique_id', $request->input('payerReference'))->first();
-                }
-
-                if ($customer && $amount > 0) {
-                    if (\App\Models\CollectionSummary::where('transaction_id', $trxId)->exists()) {
-                        activity('payment')
-                            ->event('duplicate_payment')
-                            ->performedOn($customer)
-                            ->causedBy(auth()->user() ?: $customer?->user)
-                            ->withProperties([
-                                'attributes' => [
-                                    'customer_unique_id' => $customer->customer_unique_id,
-                                    'customer_name'      => $customer->customer_name,
-                                    'mobile'             => $customer->mobile,
-                                    'gateway'            => $gateway,
-                                    'transaction_id'     => $trxId,
-                                    'amount'             => number_format($amount, 2),
-                                    'ip_address'         => $request->ip(),
-                                    'status'             => 'duplicate_blocked',
-                                ]
-                            ])
-                            ->log("Duplicate payment replay attempt blocked for customer {$customer->customer_name} (ID: {$customer->customer_unique_id}) on {$gateway}. TrxID: {$trxId}");
-
-                        return redirect()->route('filament.portal.pages.dashboard')
-                            ->with('info', 'This payment has already been processed.');
-                    }
-
-                    $this->paymentService->processSuccessPayment($customer, $amount, $gateway, $trxId);
-
-                    // Clear payment session keys
-                    session()->forget([
-                        'paybridge_customer_id',
-                        'paybridge_customer_unique_id',
-                        'paybridge_amount',
-                        'paybridge_trx',
-                        'paybridge_gateway',
-                    ]);
-
-                    activity('payment')
-                        ->event('payment_success')
-                        ->performedOn($customer)
-                        ->causedBy(auth()->user() ?: $customer?->user)
-                        ->withProperties([
-                            'attributes' => [
-                                'customer_unique_id' => $customer->customer_unique_id,
-                                'customer_name'      => $customer->customer_name,
-                                'mobile'             => $customer->mobile,
-                                'gateway'            => $gateway,
-                                'amount'             => number_format($amount, 2),
-                                'transaction_id'     => $trxId,
-                                'ip_address'         => $request->ip(),
-                            ]
-                        ])
-                        ->log("Payment of BDT {$amount} received successfully via " . ucfirst(str_replace('_', ' ', $gateway)) . " for {$customer->customer_name} (ID: {$customer->customer_unique_id}). TrxID: {$trxId}");
-
-                    if (($pending['source'] ?? null) === 'quick_pay') {
-                        return redirect()->route('quick.pay')
-                            ->with('success', "পেমেন্ট সফল হয়েছে! ৳{$amount} গ্রহণ করা হয়েছে (TrxID: {$trxId})। আপনার ইন্টারনেট লাইন সক্রিয় করা হয়েছে।");
-                    }
-
-                    return redirect()->route('filament.portal.pages.dashboard')
-                        ->with('success', "Payment of BDT {$amount} received successfully via " . ucfirst(str_replace('_', ' ', $gateway)) . ". Your account is active.");
-                }
-
-                if (! $customer) {
-                    Log::error("PayBridge: Customer not found for transaction [{$trxId}] on gateway [{$gateway}]");
-                    if (($pending['source'] ?? null) === 'quick_pay') {
-                        return redirect()->route('quick.pay')->with('error', 'পেমেন্ট সম্পন্ন হয়েছে কিন্তু প্রোফাইল পাওয়া যায়নি। রেফারেন্স: ' . $trxId);
-                    }
-                    return redirect()->route('filament.portal.pages.pay-bill')
-                        ->with('error', 'Payment received, but unable to locate customer profile. Please contact support with Ref: ' . $trxId);
-                }
-
-                if (($pending['source'] ?? null) === 'quick_pay') {
-                    return redirect()->route('quick.pay')->with('error', 'ভুল পেমেন্ট পরিমাণ পাওয়া গেছে।');
-                }
-                return redirect()->route('filament.portal.pages.pay-bill')
-                    ->with('error', 'Invalid payment amount received.');
-            }
-
-            Log::error("PayBridge verification failed for [{$gateway}]: " . ($response['message'] ?? 'Unknown error'));
-            if (($pending['source'] ?? null) === 'quick_pay') {
-                return redirect()->route('quick.pay')->with('error', 'পেমেন্ট ভেরিফিকেশন ব্যর্থ হয়েছে: ' . ($response['message'] ?? 'Unable to verify payment.'));
-            }
-            return redirect()->route('filament.portal.pages.pay-bill')
-                ->with('error', 'Payment verification failed: ' . ($response['message'] ?? 'Unable to verify payment.'));
-
+            $result = $this->gateways->confirm($gateway, $this->verificationData($request));
+        } catch (DuplicatePaymentException $e) {
+            // Usually the webhook arriving before the customer's browser does.
+            return $this->done(PaymentIntent::where('transaction_id', $e->transactionId)->first(), 'info', 'This payment has already been processed.');
         } catch (\Throwable $e) {
-            Log::error("PayBridge verification exception for [{$gateway}]: " . $e->getMessage(), [
-                'trace' => $e->getTraceAsString(),
-            ]);
+            Log::error("PayBridge verification exception for [{$gateway}]: ".$e->getMessage());
 
-            if (($pending['source'] ?? null) === 'quick_pay') {
-                return redirect()->route('quick.pay')->with('error', 'পেমেন্ট প্রসেসিং এরর: ' . $e->getMessage());
-            }
-            return redirect()->route('filament.portal.pages.pay-bill')
-                ->with('error', 'Payment processing error: ' . $e->getMessage());
-
+            return $this->backToPayment('error', 'We could not process this payment right now. If money was deducted, please contact support.');
         }
+
+        if ($result['status'] !== 'paid') {
+            return $this->backToPayment('error', 'Payment verification failed: '.$result['message']);
+        }
+
+        $intent = $result['intent'];
+        $this->logPayment($intent, $request, 'callback');
+
+        return $this->done($intent, 'success', "Payment of BDT {$intent->amount} received successfully. TrxID: {$result['transaction_id']}");
+    }
+
+    private function verificationData(Request $request): array
+    {
+        $data = $request->all();
+
+        // Stripe and Binance nest the identifiers that verify() needs.
+        $binance = is_string($data['data'] ?? null) ? json_decode($data['data'], true) : null;
+        $stripeSession = data_get($data, 'data.object.id');
+
+        return $data
+            + (is_array($binance) && isset($binance['merchantTradeNo']) ? ['merchantTradeNo' => $binance['merchantTradeNo']] : [])
+            + (is_string($stripeSession) ? ['session_id' => $stripeSession] : []);
+    }
+
+    private function backToPayment(string $level, string $message)
+    {
+        $route = session('payment_intent_source') === 'quick_pay' ? 'quick.pay' : 'filament.portal.pages.pay-bill';
+
+        return redirect()->route($route)->with($level, $message);
+    }
+
+    private function done(?PaymentIntent $intent, string $level, string $message)
+    {
+        $source = $intent->source ?? session('payment_intent_source');
+
+        return redirect()->route($source === 'quick_pay' ? 'quick.pay' : 'filament.portal.pages.dashboard')->with($level, $message);
+    }
+
+    private function logPayment(PaymentIntent $intent, Request $request, string $via): void
+    {
+        $customer = $intent->customer;
+
+        activity('payment')
+            ->event('payment_success')
+            ->performedOn($customer)
+            ->withProperties([
+                'attributes' => [
+                    'customer_unique_id' => $customer->customer_unique_id,
+                    'customer_name' => $customer->customer_name,
+                    'mobile' => $customer->mobile,
+                    'gateway' => $intent->gateway,
+                    'amount' => number_format((float) $intent->amount, 2),
+                    'transaction_id' => $intent->transaction_id,
+                    'ip_address' => $request->ip(),
+                ],
+            ])
+            ->log("Payment of BDT {$intent->amount} received via {$intent->gateway} {$via} for {$customer->customer_name} (ID: {$customer->customer_unique_id}). TrxID: {$intent->transaction_id}");
     }
 }

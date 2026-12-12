@@ -3,6 +3,7 @@
 namespace App\Livewire\Mikrotik;
 
 use App\Http\Controllers\MikrotikController;
+use App\Livewire\Mikrotik\Concerns\RequiresRouterSetupAccess;
 use App\Models\HotspotSale;
 use App\Models\HotspotVoucher;
 use App\Models\PackageList;
@@ -14,7 +15,10 @@ use Livewire\Attributes\On;
 
 class HotspotManager extends Component
 {
-    use WithPagination;
+    use RequiresRouterSetupAccess, WithPagination;
+
+    /** Durations go into router commands unquoted: 1h, 1d12h, 00:30:00 or none. */
+    private const DURATION = ['nullable', 'regex:/^(none|(\d+[wdhms])+|(\d+[wd])*\d{1,2}:\d{2}:\d{2})$/iD'];
 
     // ── Router ──────────────────────────────────────────────────────────────
     public string $selectedRouter = '';
@@ -219,7 +223,9 @@ class HotspotManager extends Component
             $this->onlineCount = count($this->sessions);
             $this->loadResources();
             $this->refreshLogs();
-            $this->performSync(false); // Auto-sync without flash message
+            // Status and import only. Opening a page must not create users on the router:
+            // pushing missing vouchers is the job of the "Sync Vouchers" button.
+            $this->performSync(false, false);
             $this->loadStats();
             $this->dispatch('reinit-datatables');
         } catch (\Exception $e) {
@@ -438,7 +444,10 @@ class HotspotManager extends Component
         $this->performSync(true);
     }
 
-    protected function performSync(bool $showFlash = true): void
+    /** Router users created per click, so one request cannot run for minutes. */
+    private const PUSH_LIMIT = 100;
+
+    protected function performSync(bool $showFlash = true, bool $push = true): void
     {
         try {
             // 1. Sync Status (Used/Unused) based on Router Uptime
@@ -453,20 +462,33 @@ class HotspotManager extends Component
                 ->where('status', 'unused')
                 ->get();
 
-            $pushedCount = 0;
-            foreach ($missingOnRouter as $v) {
-                if (! in_array($v->username, $routerUsernames)) {
-                    try {
-                        $this->ctrl()->addHotspotUser($this->selectedRouter, [
-                            'name' => $v->username,
-                            'password' => $v->password,
-                            'profile' => $v->profile,
-                            'comment' => 'Synced: '.($v->batch_name ?: 'bulk'),
-                        ]);
-                        $pushedCount++;
-                    } catch (\Exception $ex) {
-                        \Log::warning("Failed to push voucher {$v->username} to router: " . $ex->getMessage());
-                    }
+            $pushedCount = $failedCount = $waitingCount = 0;
+            foreach ($push ? $missingOnRouter : [] as $v) {
+                if (in_array($v->username, $routerUsernames)) {
+                    continue;
+                }
+                if ($pushedCount + $failedCount >= self::PUSH_LIMIT) {
+                    $waitingCount++;
+
+                    continue;
+                }
+
+                // Keep the limit the voucher was sold with; without it the user would never expire.
+                $isRealtime = $v->validity_type === 'realtime';
+                try {
+                    $this->ctrl()->addHotspotUser($this->selectedRouter, [
+                        'name' => $v->username,
+                        'password' => $v->password,
+                        'profile' => $v->profile,
+                        'comment' => $isRealtime && $v->validity_duration
+                            ? ($v->comment ?: 'RT:'.$v->validity_duration)
+                            : 'Synced: '.($v->batch_name ?: 'bulk'),
+                        'limit-uptime' => $isRealtime ? '' : (string) $v->validity_duration,
+                    ]);
+                    $pushedCount++;
+                } catch (\Exception $ex) {
+                    $failedCount++;
+                    \Log::warning("Failed to push voucher {$v->username} to router: " . $ex->getMessage());
                 }
             }
 
@@ -507,6 +529,12 @@ class HotspotManager extends Component
                     $msg .= " Imported $importedCount into database.";
                 }
                 flash()->success($msg);
+                if ($failedCount > 0) {
+                    flash()->warning("$failedCount voucher(s) could not be pushed to the router.");
+                }
+                if ($waitingCount > 0) {
+                    flash()->info("$waitingCount voucher(s) are still waiting. Press Sync Vouchers again to continue.");
+                }
             }
 
             if ($showFlash || $pushedCount > 0 || $importedCount > 0) {
@@ -592,8 +620,8 @@ class HotspotManager extends Component
             'u_password' => 'required|string|max:100',
             'u_profile' => 'required|string',
             'u_comment' => 'nullable|string',
-            'u_limit_uptime' => 'nullable|string',
-            'u_limit_bytes' => 'nullable|string',
+            'u_limit_uptime' => self::DURATION,
+            'u_limit_bytes' => ['nullable', 'regex:/^\d+[kMG]?$/iD'],
             'u_validity_type' => 'required|in:uptime,realtime',
         ]);
 
@@ -625,7 +653,14 @@ class HotspotManager extends Component
             $pkg = collect($this->hotspotPackages)->firstWhere('package', $this->u_profile);
             $price = $pkg ? (float) $pkg->price : 0;
 
-            // 1. Create or Update local DB voucher record first to keep password safe
+            // 1. Add/Update on MikroTik Router. The local record must not change if the router refuses.
+            $this->ctrl()->addHotspotUser($this->selectedRouter, $p, $this->original_u_name ?: null);
+
+            // 2. Create or Update local DB voucher record. Editing a used voucher must not make it unused again.
+            $existing = HotspotVoucher::forRouter($this->selectedRouter)
+                ->where('username', $this->original_u_name ?: $this->u_name)
+                ->first();
+
             HotspotVoucher::updateOrCreate(
                 [
                     'router_name' => $this->selectedRouter,
@@ -636,7 +671,7 @@ class HotspotManager extends Component
                     'password' => $this->u_password,
                     'profile' => $this->u_profile,
                     'price' => $price,
-                    'status' => 'unused',
+                    'status' => $existing?->status ?? 'unused',
                     'comment' => $p['comment'] ?? '',
                     'validity_type' => $this->u_validity_type,
                     'validity_duration' => $isRealtime ? $this->u_limit_uptime : null,
@@ -651,11 +686,6 @@ class HotspotManager extends Component
                     ->delete();
             }
 
-            // 2. Add/Update on MikroTik Router
-            $this->ctrl()->addHotspotUser($this->selectedRouter, $p, $this->original_u_name ?: null);
-
-
-
             flash()->success($this->editUserId ? 'User updated!' : 'User added!');
             $this->reset(['u_name', 'u_password', 'u_comment', 'editUserId', 'original_u_name', 'u_limit_uptime', 'u_limit_bytes', 'u_validity_type']);
             $this->users = $this->ctrl()->getHotspotUsers($this->selectedRouter);
@@ -666,14 +696,40 @@ class HotspotManager extends Component
         }
     }
 
+    /**
+     * Remove a voucher from its router, then from the database. If the router refuses, the user can
+     * still log in, so the record stays and the exception goes to the caller.
+     */
+    private function deleteVoucher(HotspotVoucher $v): void
+    {
+        // A router that was deleted from the system can no longer be reached: nothing to clean up there.
+        if ($v->username && RouterList::where('router_name', $v->router_name)->exists()) {
+            $this->ctrl()->removeHotspotUser($v->router_name, $v->username);
+        }
+        $v->delete();
+    }
+
+    /** @return array{0: int, 1: int} deleted and failed */
+    private function deleteVouchers(iterable $vouchers): array
+    {
+        $deleted = $failed = 0;
+        foreach ($vouchers as $v) {
+            try {
+                $this->deleteVoucher($v);
+                $deleted++;
+            } catch (\Exception $e) {
+                $failed++;
+                \Log::warning("Voucher {$v->username} kept, not removed from {$v->router_name}: ".$e->getMessage());
+            }
+        }
+
+        return [$deleted, $failed];
+    }
+
     public function removeUser(string $name): void
     {
         try {
-            try {
-                $this->ctrl()->removeHotspotUser($this->selectedRouter, $name);
-            } catch (\Exception $e) {
-                flash()->warning('Router connection failed, removing from database only: ' . $e->getMessage());
-            }
+            $this->ctrl()->removeHotspotUser($this->selectedRouter, $name);
             HotspotVoucher::forRouter($this->selectedRouter)->where('username', $name)->delete();
             flash()->success("User '{$name}' removed.");
             $this->users = $this->ctrl()->getHotspotUsers($this->selectedRouter);
@@ -729,10 +785,10 @@ class HotspotManager extends Component
         $this->validate([
             'up_name' => 'required|string|max:100',
             'up_shared_users' => 'required|integer|min:1',
-            'up_rate_limit' => 'nullable|string',
-            'up_session_timeout' => 'nullable|string',
-            'up_idle_timeout' => 'nullable|string',
-            'up_status_autorefresh' => 'nullable|string',
+            'up_rate_limit' => ['nullable', 'regex:/^[\dkMG\/]+$/iD'],
+            'up_session_timeout' => self::DURATION,
+            'up_idle_timeout' => self::DURATION,
+            'up_status_autorefresh' => self::DURATION,
             'up_address_pool' => 'nullable|string',
         ]);
         try {
@@ -821,6 +877,7 @@ class HotspotManager extends Component
             'v_length' => 'required|integer|min:3|max:20',
             'v_pwd_length' => 'required|integer|min:3|max:20',
             'v_validity_type' => 'required|in:uptime,realtime',
+            'v_limit_uptime' => self::DURATION,
         ]);
 
         $isRealtime = $this->v_validity_type === 'realtime';
@@ -884,7 +941,7 @@ class HotspotManager extends Component
             $results = $this->ctrl()->pushHotspotUserBatch($this->selectedRouter, $batch_users);
             $errors = array_filter($results, fn ($r) => str_starts_with($r, 'Error'));
             if ($errors) {
-                flash()->warning(count($errors).' voucher(s) failed to push to router.');
+                flash()->warning(count($errors).' voucher(s) failed to push to router. Press Sync Vouchers to try again.');
             }
         }
 
@@ -897,23 +954,15 @@ class HotspotManager extends Component
 
     public function deleteVoucherBatch(string $batch): void
     {
-        $vouchers = HotspotVoucher::where('batch_name', $batch)
+        $vouchers = HotspotVoucher::forRouter($this->selectedRouter)
+            ->where('batch_name', $batch)
             ->where('status', 'unused')
             ->get();
 
-        $routerFailed = 0;
+        [$deleted, $failed] = $this->deleteVouchers($vouchers);
 
-        foreach ($vouchers as $v) {
-            try {
-                $this->ctrl()->removeHotspotUser($this->selectedRouter, $v->username);
-            } catch (\Exception $e) {
-                $routerFailed++;
-            }
-            $v->delete();
-        }
-
-        if ($routerFailed > 0) {
-            flash()->warning("Batch '{$batch}' deleted from DB. {$routerFailed} failed to remove from router.");
+        if ($failed > 0) {
+            flash()->warning("Batch '{$batch}': {$deleted} voucher(s) deleted. {$failed} kept because the router did not remove them.");
         } else {
             flash()->success("Unused vouchers in batch '{$batch}' deleted.");
         }
@@ -986,23 +1035,12 @@ class HotspotManager extends Component
             return;
         }
 
-        $routerFailed = 0;
-        $deletedCount = 0;
+        [$deleted, $failed] = $this->deleteVouchers($vouchers);
 
-        foreach ($vouchers as $v) {
-            try {
-                $this->ctrl()->removeHotspotUser($this->selectedRouter, $v->username);
-            } catch (\Exception $e) {
-                $routerFailed++;
-            }
-            $v->delete();
-            $deletedCount++;
-        }
-
-        if ($routerFailed > 0) {
-            flash()->warning("{$deletedCount} vouchers deleted from DB. {$routerFailed} failed to remove from router.");
+        if ($failed > 0) {
+            flash()->warning("{$deleted} voucher(s) deleted. {$failed} kept because the router did not remove them.");
         } else {
-            flash()->success("{$deletedCount} vouchers successfully deleted.");
+            flash()->success("{$deleted} vouchers successfully deleted.");
         }
 
         $this->loadStats();
@@ -1045,14 +1083,7 @@ class HotspotManager extends Component
         try {
             $v = HotspotVoucher::find($id);
             if ($v) {
-                // Remove from Router
-                try {
-                    $this->ctrl()->removeHotspotUser($this->selectedRouter, $v->username);
-                } catch (\Exception $e) {
-                    flash()->warning('Router connection failed, removing from database only.');
-                }
-                // Remove from DB
-                $v->delete();
+                $this->deleteVoucher($v);
                 flash()->success('Voucher removed.');
             }
             $this->loadData();

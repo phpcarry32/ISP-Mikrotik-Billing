@@ -17,17 +17,46 @@ class NetworkDiagnosticController extends Controller
     }
 
     /**
+     * A reseller may act on own customers only; staff need customer edit (the buttons are on that
+     * page) or router access. Someone else's customer is reported as not found.
+     */
+    protected function permittedCustomer(string $uniqueId): ?CustomersInfo
+    {
+        if (! $this->isReseller()) {
+            $this->authorizeStaff(['mikrotik-setup', 'mikrotik-connection', 'edit-customer']);
+        }
+
+        return CustomersInfo::with('pppUser')->visibleTo(auth()->user())->where('customer_unique_id', $uniqueId)->first();
+    }
+
+    protected function isReseller(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->reseller || $user?->hasRole('Reseller');
+    }
+
+    /** Answers in JSON, because the page reads the response as JSON. */
+    protected function authorizeStaff(array $permissions): void
+    {
+        if ($this->isReseller() || ! hasAccess(['Super Admin'], $permissions)) {
+            abort(response()->json([
+                'status' => false,
+                'message' => 'এই কাজটি করার অনুমতি আপনার নেই।',
+            ], 403));
+        }
+    }
+
+    /**
      * Kick/Reset active PPPoE connection for a customer.
      */
     public function kickSession(Request $request): JsonResponse
     {
         $request->validate([
-            'customer_unique_id' => 'required',
+            'customer_unique_id' => 'required|string',
         ]);
 
-        $customer = CustomersInfo::with('pppUser')
-            ->where('customer_unique_id', $request->customer_unique_id)
-            ->first();
+        $customer = $this->permittedCustomer($request->customer_unique_id);
 
         if (! $customer || ! $customer->pppUser) {
             return response()->json([
@@ -57,12 +86,10 @@ class NetworkDiagnosticController extends Controller
     public function pingCustomer(Request $request): JsonResponse
     {
         $request->validate([
-            'customer_unique_id' => 'required',
+            'customer_unique_id' => 'required|string',
         ]);
 
-        $customer = CustomersInfo::with('pppUser')
-            ->where('customer_unique_id', $request->customer_unique_id)
-            ->first();
+        $customer = $this->permittedCustomer($request->customer_unique_id);
 
         if (! $customer || ! $customer->pppUser) {
             return response()->json([
@@ -91,7 +118,12 @@ class NetworkDiagnosticController extends Controller
      */
     public function routerHealth(Request $request): JsonResponse
     {
-        $routerName = $request->get('router_name');
+        $this->authorizeStaff(['mikrotik-setup']);
+
+        $routerName = $request->query('router_name');
+        if ($routerName !== null && ! is_string($routerName)) {
+            $routerName = null;
+        }
         if (! $routerName) {
             $first = RouterList::where('action', 'connected')->first();
             $routerName = $first?->router_name;

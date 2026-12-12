@@ -3,12 +3,10 @@
 namespace App\Livewire;
 
 use App\Http\Controllers\SMSController;
-use App\Models\BillingInfo;
 use App\Models\CollectionSummary;
 use App\Models\CustomersInfo;
-use App\Models\Voucher;
+use App\Services\PaymentService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -121,40 +119,26 @@ class CollectionEdit extends Component
     public function calculatePayment()
     {
         if ($this->info_data) {
-            $this->due_amount = (int) $this->info_data->billing->due_amount - (int) $this->paid_amount;
-        }
-        if ($this->paid_amount > 0) {
-            $this->advance_paid = (int) $this->paid_amount - (int) $this->total_amount;
-            $extra_month = floor(((int) $this->paid_amount + (int) $this->info_data->billing->paid_amount) / (int) ($this->info_data->billing->monthly_rent == 0 || $this->info_data->billing->monthly_rent == null ? 1 : $this->info_data->billing->monthly_rent)); // Discard decimals to get a whole number
-
-            $this->expire_date = Carbon::parse($this->info_data->billing->auto_disable_date)
-                ->addMonths($extra_month)
-                ->format('Y-m-d');
-        } else {
-            $this->expire_date = '';
+            $this->due_amount = round((float) $this->info_data->billing->due_amount - (float) $this->paid_amount, 2);
+            $this->advance_paid = round((float) $this->paid_amount - (float) $this->total_amount, 2);
         }
     }
 
     public function savePayment()
     {
-        DB::beginTransaction();
-        try {
-            CollectionSummary::create([
-                'customer_collection_unique_id' => $this->info_data->customer_unique_id,
-                'collection_date' => Carbon::now(),
-                'collection_amount' => $this->paid_amount,
-                'collected_by' => auth()->user()->email,
-                'payment_status' => 'paid',
-            ]);
+        if (! $this->info_data) {
+            flash()->error(__('Please select a customer first.'));
 
-            BillingInfo::where('customer_bill_unique_id', $this->info_data->customer_unique_id)
-                ->update([
-                    'paid_amount' => $this->paid_amount + $this->info_data->billing->paid_amount,
-                    'paid_date' => Carbon::now(),
-                    'due_amount' => $this->due_amount,
-                ]);
-            DB::commit();
-            flash('Payment added successfully.')->success();
+            return;
+        }
+
+        $this->validate(['paid_amount' => 'required|numeric|min:1|max:99999999']);
+
+        try {
+            $this->due_amount = app(PaymentService::class)->recordManualCollection($this->info_data, (float) $this->paid_amount, [
+                'collected_by' => auth()->user()->email,
+            ]);
+            flash()->success('Payment added successfully.');
             $data = [
                 'recipient' => $this->info_data->mobile,
                 'customer_name' => $this->info_data->customer_name,
@@ -175,8 +159,8 @@ class CollectionEdit extends Component
             $this->reset();
             $this->dispatch('focusInput');
         } catch (\Throwable $th) {
-            DB::rollBack();
-            flash('Error:'.$th->getMessage())->error();
+            report($th);
+            flash()->error('Error: '.$th->getMessage());
         }
     }
 
@@ -200,52 +184,31 @@ class CollectionEdit extends Component
                 // }
             ])
             ->first();
+        if (! $this->info_data?->billing) {
+            $this->info_data = [];
+            flash()->error(__('Billing information not found.'));
+
+            return;
+        }
+
         $this->collectionSummary = CollectionSummary::where('customer_collection_unique_id', $customer_id)
             ->whereMonth('collection_date', Carbon::now()->month)
             ->whereYear('collection_date', Carbon::now()->year)
             ->get();
 
         $this->total_amount = $this->info_data->billing->due_amount;
-        $this->due_amount = (int) $this->total_amount - (int) $this->paid_amount;
+        $this->due_amount = round((float) $this->total_amount - (float) $this->paid_amount, 2);
     }
 
     public function deleteCollection($id)
     {
-        $collection = CollectionSummary::find($id);
+        // Scoped, so a reseller can only reverse payments of their own customers.
+        $collection = CollectionSummary::whereIn('customer_collection_unique_id', $this->resellerScope()->select('customer_unique_id'))->find($id);
         if ($collection) {
             $colleted = $collection->collection_amount;
 
-            $billing = BillingInfo::where('customer_bill_unique_id', $collection->customer_collection_unique_id)->first();
-            if (! $billing) {
-                flash()->error('Billing information not found.');
-
-                return;
-            }
-
-            DB::beginTransaction();
             try {
-                // Update billing record
-                $billing->update([
-                    'paid_amount' => $billing->paid_amount - $colleted,
-                    'due_amount' => $billing->due_amount + $colleted,
-                ]);
-
-                // Revert Voucher status if it was a voucher payment
-                if ($collection->payment_method === 'voucher' || $collection->payment_type === 'voucher') {
-                    $voucher = Voucher::where('code', $collection->transaction_id)->first();
-                    if ($voucher) {
-                        $voucher->update([
-                            'status' => 'unused',
-                            'used_by_customer_id' => null,
-                            'used_at' => null,
-                        ]);
-                    }
-                }
-
-                // Delete the collection record
-                $collection->delete();
-
-                DB::commit();
+                $billing = app(PaymentService::class)->reverseCollection($collection);
 
                 $successMsg = 'Collection deleted successfully.';
                 if ($collection->payment_type === 'online' || $collection->payment_method === 'voucher') {
@@ -280,7 +243,7 @@ class CollectionEdit extends Component
 
                 $this->info_data = [];
             } catch (\Exception $e) {
-                DB::rollBack();
+                report($e);
                 flash()->error('Error deleting collection: '.$e->getMessage());
             }
         } else {

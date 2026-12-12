@@ -19,6 +19,8 @@ class PollOltSignalsCommand extends Command
         $devices = OltDevice::where('status', 'online')->get();
         $this->info("Starting signal poll across {$devices->count()} active OLT(s)...");
 
+        $read = 0;
+
         foreach ($devices as $device) {
             $driver = OltDriverManager::make($device);
             $onus = $device->onus()->where('status', 'online')->get();
@@ -29,7 +31,18 @@ class PollOltSignalsCommand extends Command
                 try {
                     $info = $driver->getOnuOpticalInfo($onu);
 
+                    if (! $info['success']) {
+                        // Same answer for every ONU of this OLT.
+                        if (($info['supported'] ?? true) === false) {
+                            $this->warn("{$device->name}: {$info['message']}");
+                            break;
+                        }
+                        $this->error("ONU {$onu->sn}: ".($info['message'] ?? 'no reading'));
+                        continue;
+                    }
+
                     if ($info['success']) {
+                        $read++;
                         $rx = (float) $info['rx_power'];
                         $tx = (float) $info['tx_power'];
 
@@ -70,7 +83,7 @@ class PollOltSignalsCommand extends Command
             }
         }
 
-        $this->info("Signal polling completed successfully.");
+        $this->info("Signal polling finished: {$read} ONU reading(s) stored.");
         return 0;
     }
 }

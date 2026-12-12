@@ -404,6 +404,8 @@ class PluginManagerPage extends Page implements HasForms
 
     public static function canAccess(): bool
     {
-        return auth()->check() && hasAccess(['Super Admin'], ['all-customer']);
+        // This panel is for customers, and plugins run as application code.
+        // Staff manage plugins under Site Settings.
+        return false;
     }
 }

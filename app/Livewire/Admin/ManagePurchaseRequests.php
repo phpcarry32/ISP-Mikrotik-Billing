@@ -35,7 +35,9 @@ class ManagePurchaseRequests extends Component
 
     public function changeStatus($id, $status)
     {
-        abortIfNoAccess(['Super Admin', 'Admin'], ['manage-purchase-requests']);
+        if (abortIfNoAccess(['Super Admin', 'Admin'], ['manage-purchase-requests'])) {
+            return;
+        }
 
         $request = PackagePurchaseRequest::findOrFail($id);
         $request->update(['status' => $status]);
@@ -54,7 +56,9 @@ class ManagePurchaseRequests extends Component
 
     public function saveDetails()
     {
-        abortIfNoAccess(['Super Admin', 'Admin'], ['manage-purchase-requests']);
+        if (abortIfNoAccess(['Super Admin', 'Admin'], ['manage-purchase-requests'])) {
+            return;
+        }
 
         $request = PackagePurchaseRequest::findOrFail($this->selectedRequestId);
         $request->update([
@@ -68,7 +72,9 @@ class ManagePurchaseRequests extends Component
 
     public function delete($id)
     {
-        abortIfNoAccess(['Super Admin'], []);
+        if (abortIfNoAccess(['Super Admin'], [])) {
+            return;
+        }
 
         PackagePurchaseRequest::findOrFail($id)->delete();
         flash()->success("Request deleted successfully.");

@@ -55,9 +55,9 @@
                             <div class="text-sm text-secondary">
                                 <div><i class="bi bi-person me-1"></i> <strong>{{ __('কাস্টমার আইডি:') }}</strong> {{ $customer->customer_unique_id }}</div>
                                 <div><i class="bi bi-router me-1"></i> <strong>{{ __('পিপিপি ইউজার:') }}</strong> {{ $customer->pppUser?->username ?? 'N/A' }}</div>
-                                <div><i class="bi bi-phone me-1"></i> <strong>{{ __('মোবাইল:') }}</strong> {{ $customer->mobile }}</div>
-                                <div><i class="bi bi-box me-1"></i> <strong>{{ __('প্যাকেজ:') }}</strong> {{ $customer->package?->package_name ?? 'N/A' }}</div>
-                                <div><i class="bi bi-calendar me-1"></i> <strong>{{ __('বিলিং সাইকেল:') }}</strong> {{ $customer->billing?->exp_date ? \Carbon\Carbon::parse($customer->billing->exp_date)->format('d M, Y') : 'N/A' }}</div>
+                                <div><i class="bi bi-phone me-1"></i> <strong>{{ __('মোবাইল:') }}</strong> {{ \Illuminate\Support\Str::mask((string) $customer->mobile, '*', 5, -3) }}</div>
+                                <div><i class="bi bi-box me-1"></i> <strong>{{ __('প্যাকেজ:') }}</strong> {{ $customer->package?->package ?? 'N/A' }}</div>
+                                <div><i class="bi bi-calendar me-1"></i> <strong>{{ __('বিলিং সাইকেল:') }}</strong> {{ $customer->billing?->auto_disable_date ? \Carbon\Carbon::parse($customer->billing->auto_disable_date)->format('d M, Y') : 'N/A' }}</div>
                             </div>
                         </div>
 
@@ -71,7 +71,7 @@
                                 <div class="input-group">
                                     <span class="input-group-text">৳</span>
                                     <input type="number" step="any" min="1" name="amount" class="form-control fw-bold fs-5 text-primary" 
-                                        value="{{ $customer->package?->package_price ?? 500 }}" required>
+                                        value="{{ max(1, (float) ((float) $customer->billing?->due_amount > 0 ? $customer->billing->due_amount : $customer->billing?->monthly_rent)) }}" required>
                                 </div>
                             </div>
 

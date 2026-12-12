@@ -7,7 +7,7 @@
                 </span>
                 <div>
                     <h1 class="fs-4 fw-bold mb-0 text-dark">{{ __('OLT Devices') }}</h1>
-                    <p class="small text-muted mb-0">{{ __('Manage optical line terminals, connections, and hardware polling') }}</p>
+                    <p class="small text-muted mb-0">{{ __('Manage optical line terminals and connection settings') }}</p>
                 </div>
             </div>
             <div class="d-flex gap-2">
@@ -20,18 +20,7 @@
             </div>
         </header>
 
-        @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show py-2 px-3 small" role="alert">
-                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
-                <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
-        @if(session('error'))
-            <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small" role="alert">
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}
-                <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-            </div>
-        @endif
+        @include('network.partials.olt-status')
 
         <div class="card card-outline card-success shadow-xs">
             <div class="card-header py-2 d-flex justify-content-between align-items-center">
@@ -97,8 +86,8 @@
                                         <div class="d-inline-flex gap-1">
                                             <form action="{{ route('network.olts.test', $dev) }}" method="POST" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-xs btn-outline-info py-0 px-2" title="{{ __('Test Ping / SNMP') }}">
-                                                    <i class="bi bi-broadcast"></i> {{ __('Ping') }}
+                                                <button type="submit" class="btn btn-xs btn-outline-info py-0 px-2" title="{{ __('Test connection') }}">
+                                                    <i class="bi bi-broadcast"></i> {{ __('Test') }}
                                                 </button>
                                             </form>
                                             <a href="{{ route('network.olts.edit', $dev) }}" class="btn btn-xs btn-outline-primary py-0 px-2" wire:navigate title="{{ __('Edit') }}">

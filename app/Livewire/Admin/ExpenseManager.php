@@ -89,6 +89,10 @@ class ExpenseManager extends Component
 
     public function openCreate(): void
     {
+        if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
+
         $this->reset(['editId', 'category', 'title', 'description', 'amount', 'reference_no',
                       'linkedUserId', 'userSearch', 'linkedResellerId']);
         $this->category        = 'item_purchase';
@@ -135,6 +139,10 @@ class ExpenseManager extends Component
 
     public function openEdit(int $id): void
     {
+        if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
+
         $expense = IspExpense::with(['linkedUser', 'linkedReseller'])->findOrFail($id);
         $this->editId          = $expense->id;
         $this->category        = $expense->category;
@@ -190,7 +198,9 @@ class ExpenseManager extends Component
 
     public function save(): void
     {
-        abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses']);
+        if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
 
         $this->validate([
             'category'     => 'required|in:item_purchase,raw_bill,employee_salary,reseller_payout,miscellaneous',
@@ -376,7 +386,9 @@ class ExpenseManager extends Component
 
     public function delete(int $id): void
     {
-        abortIfNoAccess(['Super Admin'], []);
+        if (abortIfNoAccess(['Super Admin'], [])) {
+            return;
+        }
 
         $expense = IspExpense::with('inventoryItems')->findOrFail($id);
 
@@ -430,6 +442,10 @@ class ExpenseManager extends Component
 
     public function openTrackInventory(int $id): void
     {
+        if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
+
         $expense = IspExpense::findOrFail($id);
         $this->trackExpenseId = $expense->id;
         $firstCat = \Plugins\InventoryManager\Models\InventoryCategory::first();
@@ -452,7 +468,9 @@ class ExpenseManager extends Component
 
     public function submitTrackInventory(): void
     {
-        abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses']);
+        if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
 
         $expense = IspExpense::findOrFail($this->trackExpenseId);
 

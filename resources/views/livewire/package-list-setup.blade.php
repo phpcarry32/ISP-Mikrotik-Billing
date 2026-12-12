@@ -219,18 +219,18 @@
                                         </td>
                                         <td class="text-end">
                                             <div class="d-flex justify-content-end gap-1">
-                                                @can('package-setup-edit')
+                                                @canany(['package-setup-edit', 'edit-package'])
                                                     <button wire:click="editPackage({{ $package['id'] }})" class="btn btn-xs btn-outline-secondary p-1" style="border-radius: 4px;" title="{{ __('Edit') }}">
                                                         <i class="bi bi-pencil-square"></i>
                                                     </button>
-                                                @endcan
-                                                @can('package-setup-delete')
+                                                @endcanany
+                                                @canany(['package-setup-delete', 'delete-package'])
                                                     <button wire:click="deletePackage({{ $package['id'] }})"
                                                             wire:confirm="{{ __('Delete this package?') }}"
                                                             class="btn btn-xs btn-outline-danger p-1" style="border-radius: 4px;" title="{{ __('Delete') }}">
                                                         <i class="bi bi-trash"></i>
                                                     </button>
-                                                @endcan
+                                                @endcanany
                                             </div>
                                         </td>
                                     </tr>

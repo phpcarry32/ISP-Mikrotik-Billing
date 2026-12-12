@@ -3,6 +3,7 @@
 namespace App\Livewire\Reseller;
 
 use App\Models\CustomersInfo;
+use App\Models\Reseller;
 use App\Models\RouterList;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -16,12 +17,20 @@ class ResellerCustomerList extends Component
 
     public $routers = [];
 
+    /**
+     * Livewire requests do not pass through the route's "reseller" middleware, so check here too.
+     */
+    private function reseller(): Reseller
+    {
+        $reseller = auth()->user()?->reseller;
+        abort_unless($reseller && $reseller->isActive(), 403, 'Unauthorized action.');
+
+        return $reseller;
+    }
+
     public function render()
     {
-        $reseller = auth()->user()->reseller;
-        if (! $reseller) {
-            abort(403);
-        }
+        $this->reseller();
 
         $this->routers = RouterList::all();
 
@@ -30,10 +39,7 @@ class ResellerCustomerList extends Component
 
     public function getData(Request $request)
     {
-        $reseller = auth()->user()->reseller;
-        if (! $reseller) {
-            abort(403, 'Unauthorized action.');
-        }
+        $reseller = $this->reseller();
 
         $statusFilter = ['pending', 'disable', 'free', 'inactive'];
 
@@ -90,29 +96,29 @@ class ResellerCustomerList extends Component
                 $bgColor = $colors[abs(crc32($row->customer_unique_id)) % count($colors)];
 
                 if (! empty($row->photo_url)) {
-                    $avatar = '<img src="'.asset('storage/'.$row->photo_url).'" '
+                    $avatar = '<img src="'.e(asset('storage/'.$row->photo_url)).'" '
                         .'alt="'.e($row->customer_name).'" '
                         .'class="avatar avatar-2xl rounded-circle">';
                 } else {
                     $avatar = '<div class="avatar avatar-2xl rounded-circle d-flex align-items-center justify-content-center fw-bold text-white" style="background:'.$bgColor.';font-size:15px;">'
-                        .$initials.'</div>';
+                        .e($initials).'</div>';
                 }
 
                 return '<div class="d-flex align-items-center gap-2">'.
                     $avatar.
                     '<div>'.
-                    '<div class="fw-bold text-dark">'.$row->customer_name.
-                    (! empty($row->contact_person && $row->contact_person != '-') ? '<small class="text-muted"> ('.$row->contact_person.')</small>' : '').'</div>'.
+                    '<div class="fw-bold text-dark">'.e($row->customer_name).
+                    (! empty($row->contact_person && $row->contact_person != '-') ? '<small class="text-muted"> ('.e($row->contact_person).')</small>' : '').'</div>'.
 
                     '<div class="small">
-                        <span class="badge bg-secondary bg-opacity-10 text-secondary pe-2">'.$row->customer_unique_id.'</span> '.
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary pe-2">'.e($row->customer_unique_id).'</span> '.
 
                         (! empty($row->mobile)
-                            ? '<span class="text-muted"><i class="bi bi-telephone text-success"></i> '.$row->mobile.'</span> '
+                            ? '<span class="text-muted"><i class="bi bi-telephone text-success"></i> '.e($row->mobile).'</span> '
                             : '').
 
                         (! empty($row->contact_email)
-                            ? '<span class="text-muted"><i class="bi bi-envelope text-success"></i> '.$row->contact_email.'</span>'
+                            ? '<span class="text-muted"><i class="bi bi-envelope text-success"></i> '.e($row->contact_email).'</span>'
                             : '').
 
                     '</div>'.
@@ -143,9 +149,9 @@ class ResellerCustomerList extends Component
                        '</div>';
             })
             ->addColumn('connection_details', function ($row) {
-                return '<div class="mb-1 fw-bold text-info"><i class="bi bi-person-fill"></i> '.($row->pppUser->username ?? 'N/A').'</div>'.
+                return '<div class="mb-1 fw-bold text-info"><i class="bi bi-person-fill"></i> '.e($row->pppUser->username ?? 'N/A').'</div>'.
                        '<span class="badge bg-info bg-opacity-10 text-white border border-info border-opacity-25">'.
-                       '<i class="bi bi-router-fill me-1"></i>'.($row->pppUser->router_name ?? 'N/A').'</span>';
+                       '<i class="bi bi-router-fill me-1"></i>'.e($row->pppUser->router_name ?? 'N/A').'</span>';
             })
             ->addColumn('billing_summary', function ($row) {
                 $bill = number_format($row->billing?->total_amount ?? 0, 2);
@@ -172,9 +178,9 @@ class ResellerCustomerList extends Component
                 $delete_btn = '<button onclick="confirmDeleteCustomer(\''.encrypt($row->customer_unique_id).'\')" class="btn btn-danger"><i class="bi bi-trash"></i></button>';
                 $customers_edit_btn = '<button onclick="Livewire.dispatch(\'open-edit-customer\', { id: \''.encrypt($row->customer_unique_id).'\' })" class="edit btn btn-primary"><i class="bi bi-pencil-square"></i></button>';
 
-                return '<div class="action-btns d-flex justify-content-center">'.$customers_edit_btn.$delete_btn.'</div>';
+                return '<div class="action-btns d-flex justify-content-center">'.$customers_edit_btn.(hasAccess([], ['delete-customer']) ? $delete_btn : '').'</div>';
             })
-            ->rawColumns(['customer_identity', 'customers_address', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
+            ->rawColumns(['customer_identity', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
             ->make(true);
     }
 
@@ -183,8 +189,8 @@ class ResellerCustomerList extends Component
     {
         $id = is_array($id) ? $id['id'] ?? $id : $id;
 
-        $reseller = auth()->user()->reseller;
-        if (! $reseller) {
+        $reseller = $this->reseller();
+        if (! hasAccess([], ['delete-customer'])) {
             flash()->addError('Unauthorized action.');
             $this->dispatch('customer-action-done');
 
@@ -205,22 +211,13 @@ class ResellerCustomerList extends Component
             }
 
             \DB::beginTransaction();
-            $pppUser = $customerDelete->pppUser;
-            if ($pppUser) {
-                if (! empty($pppUser->router_name)) {
-                    app(\App\Http\Controllers\MikrotikController::class)->removePPPSecret(
-                        $decryptedId,
-                        $pppUser->router_name,
-                        $pppUser->username
-                    );
-                }
-                $pppUser->delete();
-            }
+            $customerDelete->pppUser?->delete();
             $customerDelete->delete();
+            $customerDelete->removeFromRouter(); // a refusal undoes the local delete
             \DB::commit();
 
             flash()->addSuccess('Customer deleted successfully.');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             \DB::rollBack();
             flash()->addError('Failed to delete customer: '.$e->getMessage());
         }

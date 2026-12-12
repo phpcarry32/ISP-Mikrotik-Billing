@@ -85,6 +85,11 @@ class IspExpense extends Model
     /** Inventory items purchased under this expense */
     public function inventoryItems()
     {
+        // Stock tracking belongs to an optional plugin; without it an expense has no items.
+        if (! class_exists(\Plugins\InventoryManager\Models\InventoryItem::class)) {
+            return $this->hasMany(self::class, 'id', 'id')->whereRaw('1 = 0');
+        }
+
         return $this->hasMany(\Plugins\InventoryManager\Models\InventoryItem::class, 'expense_id');
     }
 

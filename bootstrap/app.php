@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(CheckSiteStatus::class);
         $middleware->alias([
             'admin'              => \App\Http\Middleware\EnsureAdminAccess::class,
+            'access'             => \App\Http\Middleware\EnsureHasAccess::class,
             'reseller'           => \App\Http\Middleware\EnsureUserIsReseller::class,
             'restrict.profile'   => \App\Http\Middleware\RestrictToProfileIfNoPermissions::class,
             'permission'         => \Spatie\Permission\Middleware\PermissionMiddleware::class,
@@ -29,9 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
             '/payment/bkash/callback',
             '/payment/nagad/callback',
             '/payment/sslcommerz/callback',
-            '/payment/mock/submit',
             '/payment/*/callback',
-            '/payment/paybridge/*',
+            '/payment/*/success',
+            '/payment/*/fail',
+            '/payment/*/cancel',
+            '/payment/*/webhook',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

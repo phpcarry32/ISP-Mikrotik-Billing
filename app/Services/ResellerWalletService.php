@@ -11,7 +11,7 @@ class ResellerWalletService
     /**
      * Credit funds to reseller's wallet.
      */
-    public function credit(Reseller $reseller, float $amount, string $description, string $refType = null, int $refId = null): ResellerWalletTransaction
+    public function credit(Reseller $reseller, float $amount, string $description, ?string $refType = null, ?int $refId = null): ResellerWalletTransaction
     {
         return DB::transaction(function () use ($reseller, $amount, $description, $refType, $refId) {
             $reseller->increment('balance', $amount);
@@ -30,9 +30,12 @@ class ResellerWalletService
     /**
      * Debit funds from reseller's wallet.
      */
-    public function debit(Reseller $reseller, float $amount, string $description, string $refType = null, int $refId = null): ResellerWalletTransaction
+    public function debit(Reseller $reseller, float $amount, string $description, ?string $refType = null, ?int $refId = null): ResellerWalletTransaction
     {
         return DB::transaction(function () use ($reseller, $amount, $description, $refType, $refId) {
+            // Lock first: two purchases at once could both pass the balance check.
+            $reseller->setRawAttributes(Reseller::whereKey($reseller->id)->lockForUpdate()->firstOrFail()->getAttributes(), true);
+
             // Check balance
             if ($reseller->balance < $amount) {
                 throw new \Exception("Insufficient wallet balance. Available: BDT {$reseller->balance}");
