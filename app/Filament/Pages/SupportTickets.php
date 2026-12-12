@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\CustomersInfo;
 use App\Models\NotificationLogs;
 use App\Models\SupportTicket;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
 
@@ -126,7 +127,7 @@ class SupportTickets extends Page
         ]);
 
         $this->loadTickets();
-        $this->dispatch('notify', type: 'success', message: 'Support ticket has been closed successfully.');
+        Notification::make()->title('Support ticket has been closed successfully.')->success()->send();
     }
 
     public function closeView(): void
@@ -168,7 +169,7 @@ class SupportTickets extends Page
                 'type' => 'Support Ticket',
             ]);
 
-            $this->dispatch('notify', type: 'success', message: 'Your support ticket has been updated successfully!');
+            Notification::make()->title('Your support ticket has been updated successfully!')->success()->send();
         } else {
             $ticket = SupportTicket::create([
                 'ticket_no' => SupportTicket::generateTicketNo(),
@@ -189,7 +190,7 @@ class SupportTickets extends Page
                 'type' => 'Support Ticket',
             ]);
 
-            $this->dispatch('notify', type: 'success', message: 'Your support ticket has been submitted successfully!');
+            Notification::make()->title('Your support ticket has been submitted successfully!')->success()->send();
         }
 
         $this->resetForm();

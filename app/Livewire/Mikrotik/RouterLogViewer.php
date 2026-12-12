@@ -80,7 +80,7 @@ class RouterLogViewer extends Component
         }
 
         app(MikrotikController::class)->pruneOldLogs($days, $this->selectedRouter ?: null);
-        $this->dispatch('notify', message: "Logs older than {$days} days cleared.");
+        flash()->success("Logs older than {$days} days cleared.");
     }
 
     public function updatedSelectedRouter(): void

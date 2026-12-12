@@ -148,7 +148,7 @@
                                                         &bull; <span class="text-danger fw-bold">{{ $invSummary['damaged'] }} Damaged</span>
                                                     @endif
                                                 </button>
-                                            @else
+                                            @elseif($canTrackInventory)
                                                 <button type="button" wire:click="openTrackInventory({{ $expense->id }})"
                                                     class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 d-inline-flex align-items-center gap-1"
                                                     style="font-size: 0.70rem;" title="{{ __('Add items from this expense into inventory stock') }}">
@@ -236,7 +236,7 @@
                         </div>
 
                         {{-- ── Item Purchase: Direct Inventory Tracking ── --}}
-                        @if($category === 'item_purchase' && !$editId)
+                        @if($canTrackInventory && $category === 'item_purchase' && !$editId)
                         <div class="col-12">
                             <div class="card border rounded-3 p-3 bg-light border-primary border-opacity-25 shadow-2xs">
                                 <div class="d-flex align-items-center justify-content-between">
@@ -811,9 +811,11 @@
                         <div class="text-center py-5">
                             <i class="bi bi-box-seam fs-1 text-muted d-block mb-2"></i>
                             <h6 class="text-muted">{{ __('No inventory stock items have been linked to this expense yet.') }}</h6>
+                            @if($canTrackInventory)
                             <button type="button" wire:click="openTrackInventory({{ $inventoryModalExpense->id }})" class="btn btn-primary rounded-3 px-4 mt-2">
                                 <i class="bi bi-plus-lg me-1"></i> {{ __('Track in Inventory Stock Now') }}
                             </button>
+                            @endif
                         </div>
                     @else
                         <div class="table-responsive rounded-3 border">
@@ -904,7 +906,7 @@
                 </div>
 
                 <div class="modal-footer border-0 px-4 py-3" style="background:#f8f9fc;">
-                    <a href="{{ route('admin.inventory.items') }}" class="btn btn-outline-primary rounded-3 px-3">
+                    <a href="{{ route('admin.inventory') }}" class="btn btn-outline-primary rounded-3 px-3">
                         <i class="bi bi-box-arrow-up-right me-1"></i> {{ __('Open Inventory Manager') }}
                     </a>
                     <button type="button" wire:click="closeExpenseInventory" class="btn btn-light rounded-3 px-4">{{ __('Close') }}</button>

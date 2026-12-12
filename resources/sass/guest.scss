@@ -49,6 +49,7 @@
 // ─── Box width ───────────────────────────────────────────────────────────────
 .login-box {
     width: 340px;
+    max-width: calc(100vw - 20px);
 
     @media (min-width: 576px) {
         width: 380px;

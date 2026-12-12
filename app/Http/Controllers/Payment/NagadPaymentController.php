@@ -245,14 +245,14 @@ class NagadPaymentController extends Controller
                                         'ip'                 => request()->ip(),
                                     ]);
                                     session()->forget(['nagad_customer_id', 'nagad_customer_unique_id']);
-                                    return redirect()->route('filament.portal.pages.dashboard')
+                                    return redirect()->route('filament.portal.pages.portal-dashboard')
                                         ->with('info', 'This payment has already been processed.');
                                 }
 
                                 $this->paymentService->processSuccessPayment($customer, $amount, 'nagad', $paymentRefId, $intent);
                                 session()->forget(['nagad_customer_id', 'nagad_customer_unique_id']);
 
-                                return redirect()->route('filament.portal.pages.dashboard')
+                                return redirect()->route('filament.portal.pages.portal-dashboard')
                                     ->with('success', 'Payment of BDT '.$amount.' received successfully via Nagad. Your account is active.');
                             }
                         }

@@ -13,6 +13,7 @@ use App\Models\CustomersInfo;
 use App\Models\BillingInfo;
 use App\Models\OfficialInfo;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Redirect;
 
 class ImportController extends Controller
@@ -64,23 +65,6 @@ class ImportController extends Controller
         try {
             $reader = SimpleExcelReader::create($filePath);
             $rows = $reader->getRows();
-
-            // Fetch customer ID settings
-            $prefix = siteUrlSettings('customer_id_prefix') ?: 'FCNET';
-            $lastCustomerUniqueId = CustomersInfo::orderBy('id', 'desc')->value('customer_unique_id');
-            if ($lastCustomerUniqueId) {
-                if (str_starts_with($lastCustomerUniqueId, $prefix)) {
-                    $lastIdCount = (int) substr($lastCustomerUniqueId, strlen($prefix));
-                } else {
-                    if (preg_match('/(\d+)$/', $lastCustomerUniqueId, $matches)) {
-                        $lastIdCount = (int) $matches[1];
-                    } else {
-                        $lastIdCount = 99;
-                    }
-                }
-            } else {
-                $lastIdCount = 99;
-            }
 
             foreach ($rows as $row) {
                 // Normalize keys to lowercase and trim spaces/underscores for flexible column matching
@@ -171,12 +155,7 @@ class ImportController extends Controller
                     $uploadedRows++;
                 } else {
                     // Create
-                    $newId = $importedUniqueId;
-                    if (!$newId) {
-                        $lastIdCount++;
-                        $newId = $prefix.$lastIdCount;
-                    }
-
+                    $createCustomer = function (string $newId) use ($pppSecret, $name, $address, $mobile, $altMobile) {
                     CustomersInfo::create([
                         'customer_unique_id' => $newId,
                         'ppp_user_id' => $pppSecret->id,
@@ -197,6 +176,11 @@ class ImportController extends Controller
                     OfficialInfo::create([
                         'customer_office_unique_id' => $newId
                     ]);
+                    };
+
+                    $importedUniqueId
+                        ? DB::transaction(fn () => $createCustomer($importedUniqueId))
+                        : CustomersInfo::createWithNextId($createCustomer);
 
                     $uploadedRows++;
                 }

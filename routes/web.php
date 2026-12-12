@@ -132,9 +132,7 @@ Route::middleware([
         Route::redirect('/', '/dashboard');
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-        Route::resources([
-            'collection-report' => CollectionReportController::class,
-        ]);
+        Route::resource('collection-report', CollectionReportController::class)->only(['index']);
         Route::get('customers/data', [CustomerList::class, 'getData'])->name('customers.data');
         Route::get('customers/{id}/edit', [CustomerList::class, 'edit'])->name('customers.edit');
         Route::get('customers/{id}', \App\Livewire\CustomerProfile::class)->name('customers.show');

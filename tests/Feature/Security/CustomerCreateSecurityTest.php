@@ -120,6 +120,20 @@ class CustomerCreateSecurityTest extends TestCase
         $this->assertSame(['pending', 'fresh'], [$customer->status, $customer->pppUser->username]);
     }
 
+    public function test_phone_numbers_are_stored_with_one_country_code(): void
+    {
+        $this->customer();
+        $this->actingAs($this->staff('create-customer'));
+
+        // The browser sends 880…; a typed local number must end up the same.
+        foreach (['8801712345678', '01712345678'] as $typed) {
+            $this->form(['mobile' => $typed])->call('save')->assertHasNoErrors();
+            $customer = CustomersInfo::where('customer_name', 'New Person')->latest('id')->first();
+            $this->assertSame(['8801712345678', null], [$customer->mobile, $customer->alternative_mobile]);
+            $customer->forceDelete();
+        }
+    }
+
     public function test_a_router_failure_creates_no_customer(): void
     {
         $this->customer();

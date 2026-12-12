@@ -77,7 +77,7 @@ class CustomerList extends Component
         $statusFilter = ['pending', 'disable', 'free', 'inactive'];
 
         $data = CustomersInfo::visibleTo(auth()->user())
-            ->with(['billing', 'pppUser', 'customerAddress', 'official', 'package', 'reseller'])
+            ->with(['billing', 'pppUser', 'customerAddress', 'official', 'package', 'reseller.user'])
             ->select('customers_infos.*');
 
         // Router Filter
@@ -131,7 +131,7 @@ class CustomerList extends Component
             ->addIndexColumn()
             ->addColumn('customer_identity', function ($row) {
                 $resellerBadge = $row->reseller_id && $row->reseller
-                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.e($row->reseller->name).'</span>'
+                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.e($row->reseller->company ?: ($row->reseller->user?->name ?? __('Reseller'))).'</span>'
                     : '';
 
                 // Round avatar: photo if exists, else coloured initials
@@ -140,7 +140,7 @@ class CustomerList extends Component
                 $bgColor = $colors[abs(crc32($row->customer_unique_id)) % count($colors)];
 
                 if (! empty($row->photo_url)) {
-                    $avatar = '<img src="'.e(asset('storage/'.$row->photo_url)).'" '
+                    $avatar = '<img src="'.e($row->photoUrl()).'" '
                         .'alt="'.e($row->customer_name).'" '
                         .'class="avatar avatar-2xl rounded-circle">';
                 } else {

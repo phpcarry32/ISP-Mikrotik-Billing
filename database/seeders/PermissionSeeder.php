@@ -80,12 +80,23 @@ class PermissionSeeder extends Seeder
             'payment-setup',
             'mikrotik-auto-backup',
             'site-setup',
+            'push-customers',
             'plugin-manager',
             'manage-expenses',
             'view-profit-summary',
             'manage-purchase-requests',
             'manage-inventory',
             'view-inventory',
+            'address-setup-create',
+            'address-setup-edit',
+            'address-setup-delete',
+            'package-setup-create',
+            'package-setup-edit',
+            'package-setup-delete',
+            'create-reseller',
+            'manage-tickets',
+            'view-tickets',
+            'view-user-role',
         ];
 
         // Looping and Inserting Array's Permissions into Permission Table

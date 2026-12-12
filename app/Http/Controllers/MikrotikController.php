@@ -575,12 +575,12 @@ class MikrotikController extends Controller
      */
     protected function assertSecretExists(MikrotikSSHService $ssh, string $command): void
     {
-        if (! preg_match('/^\/?ppp secret (?:set|enable|disable)\b.*\[find (name="(?:\\\\.|[^"\\\\])*")\]/', $command, $m)) {
+        if (! preg_match('/^\/?(ppp secret|queue simple) (?:set|enable|disable)\b.*\[find (name="(?:\\\\.|[^"\\\\])*")\]/', $command, $m)) {
             return;
         }
 
-        if (trim($ssh->executeCommand("/ppp secret print count-only where {$m[1]}")) === '0') {
-            throw new \Exception("no such PPP secret: {$m[1]}");
+        if (trim($ssh->executeCommand("/{$m[1]} print count-only where {$m[2]}")) === '0') {
+            throw new \Exception("no such {$m[1]} on the router: {$m[2]}");
         }
     }
 

@@ -19,7 +19,7 @@
         @endif
 
         <div class="card shadow">
-            <div class="card-body">
+            <div class="card-body table-responsive">
                 <table class="table table-striped table-hover align-middle mb-0">
                     <thead class="bg-light">
                         <tr>

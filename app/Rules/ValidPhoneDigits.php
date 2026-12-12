@@ -51,6 +51,32 @@ class ValidPhoneDigits implements ValidationRule
     }
 
     /**
+     * The form in which numbers are stored: country code first, without '+' (e.g. 8801840451881).
+     * The browser sends that form already; a local number gets its country code here.
+     */
+    public static function normalize(?string $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        $phoneUtil = PhoneNumberUtil::getInstance();
+        $region = (new self)->defaultRegion;
+        foreach ([$value, '+'.ltrim($value, '+')] as $candidate) {
+            try {
+                $parsed = $phoneUtil->parse($candidate, $region);
+                if ($phoneUtil->isValidNumber($parsed)) {
+                    return ltrim($phoneUtil->format($parsed, PhoneNumberFormat::E164), '+');
+                }
+            } catch (NumberParseException) {
+                // try the next form
+            }
+        }
+
+        return $value;
+    }
+
+    /**
      * Run the validation rule.
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void

@@ -15,7 +15,8 @@ class CustomersController extends Controller
 {
     public function __construct()
     {
-        if (! hasAccess(['Super Admin'], ['all-customer'])) {
+        // Cashiers reach customerEnable() from the collection page.
+        if (! hasAccess(['Super Admin'], ['all-customer', 'payment-collection'])) {
             abort(403, 'Unauthorized action.');
         }
     }
@@ -204,18 +205,8 @@ class CustomersController extends Controller
 
             // 3. If auto_disable_date * auto_disable_month is equal to or less than today, increment by 1 month as needed
             if ($bill->auto_disable_date) {
-                $autoDisableDate = Carbon::parse($bill->auto_disable_date)->startOfDay();
-                $autoDisableMonth = $bill->auto_disable_month;
-                $disableDate = $autoDisableDate->copy()->addMonths($autoDisableMonth);
-
-                if ($disableDate->lte(today())) {
-                    while ($disableDate->lte(today())) {
-                        $disableDate->addMonth();
-                    }
-
-                    $bill->auto_disable_date = $disableDate->copy()->subMonths($autoDisableMonth)->toDateString();
-                    $bill->save();
-                }
+                $bill->auto_disable_date = \App\Support\BillingCalendar::rollPastToday($bill->auto_disable_date, $bill->auto_disable_month);
+                $bill->save();
             }
 
             if ($customer->pppUser) {

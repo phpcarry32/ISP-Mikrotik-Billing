@@ -6,16 +6,19 @@
         $onu = $customer->primaryOnu;
         $reseller = $customer->reseller;
         $package = $customer->package;
+        $packageName = $package ? ($package->plan_label ?: $package->package) : null;
+        $packageSpeed = $package ? ($package->speed ?: $package->mikrotik_rate_limit) : null;
+        $notAvailable = __('Not available');
 
         // Status determinations
         $isPaid = $billing ? ($billing->due_amount <= 0) : true;
         $billingBadge = $isPaid ? 'success' : 'danger';
         $billingText = $isPaid ? __('Paid') : __('Due: :amt', ['amt' => number_format($billing->due_amount ?? 0, 2)]);
 
-        $pppStatus = $ppp ? ($ppp->status ?? 'Active') : 'No Secret';
-        $pppBadge = ($pppStatus === 'Active' || $pppStatus === '1') ? 'success' : 'secondary';
+        $pppStatus = $ppp ? ucfirst($ppp->status ?: __('Unknown')) : 'No Secret';
+        $pppBadge = in_array($pppStatus, ['Active', '1'], true) ? 'success' : 'secondary';
 
-        $onuStatus = $onu ? ($onu->status ?? 'online') : 'Unassigned';
+        $onuStatus = $onu ? ($onu->status ?: __('Unknown')) : 'Unassigned';
         $onuBadge = ($onuStatus === 'online' || $onuStatus === 'up') ? 'success' : ($onu ? 'danger' : 'secondary');
     @endphp
 
@@ -89,7 +92,7 @@
                         @endif
                         <span><i class="bi bi-geo-alt-fill me-1 text-danger"></i>{{ $customer->address ?? __('No address specified') }}</span>
                         @if($package)
-                            <span><i class="bi bi-speedometer2 me-1 text-info"></i>{{ $package->name }} ({{ $package->bandwidth ?? 'N/A' }})</span>
+                            <span><i class="bi bi-speedometer2 me-1 text-info"></i>{{ $packageName }}{{ $packageSpeed ? " ({$packageSpeed})" : '' }}</span>
                         @endif
                     </div>
 
@@ -215,7 +218,7 @@
                     <div class="info-box-content">
                         <span class="info-box-text text-muted small text-uppercase fw-semibold">{{ __('Monthly Bill') }}</span>
                         <span class="info-box-number fs-5 fw-bold">{{ number_format($billing->monthly_rent ?? 0, 2) }}</span>
-                        <span class="text-muted small">{{ __('Package') }}: {{ $package->name ?? 'Standard' }}</span>
+                        <span class="text-muted small">{{ __('Package') }}: {{ $packageName ?? __('No Package Assigned') }}</span>
                     </div>
                 </div>
             </div>
@@ -256,7 +259,7 @@
                                 <span class="text-muted fs-6">{{ __('No Data') }}</span>
                             @endif
                         </span>
-                        <span class="text-muted small">{{ __('Tx') }}: {{ $onu->tx_power ?? 'N/A' }} dBm</span>
+                        <span class="text-muted small">{{ __('Tx') }}: {{ $onu?->tx_power ? $onu->tx_power.' dBm' : 'N/A' }}</span>
                     </div>
                 </div>
             </div>
@@ -349,23 +352,23 @@
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('Gateway Router') }}</th>
-                                    <td>{{ $ppp->router_name ?? __('Default Router') }}</td>
+                                    <td>{{ $ppp->router_name ?? '---' }}</td>
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('Profile / Service') }}</th>
-                                    <td>{{ $ppp->profile ?? ($package->name ?? '---') }}</td>
+                                    <td>{{ $ppp->profile ?? ($packageName ?? '---') }}</td>
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('Caller ID / MAC') }}</th>
-                                    <td><code>{{ $ppp->caller_id ?? 'Auto / Dynamic' }}</code></td>
+                                    <td><code>{{ ($ppp->caller_id ?? null) ?: __('Not bound') }}</code></td>
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('Assigned Remote IP') }}</th>
-                                    <td><code>{{ $ppp->remote_address ?? 'Dynamic IP' }}</code></td>
+                                    <td><code>{{ ($ppp->ppp_remote_ip ?? null) ?: __('Not fixed') }}</code></td>
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('OLT Device & Port') }}</th>
-                                    <td>{{ $onu ? ($onu->device->name ?? 'OLT') . ' (' . ($onu->frame_slot_port ?? 'PON') . ')' : __('Not assigned') }}</td>
+                                    <td>{{ $onu ? ($onu->device->name ?? 'OLT') . ' (' . ($onu->frame_slot_port ?? $notAvailable) . ')' : __('Not assigned') }}</td>
                                 </tr>
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('ONU Serial / Model') }}</th>
@@ -374,8 +377,8 @@
                                 <tr>
                                     <th class="text-muted ps-3">{{ __('Auto Disable Date') }}</th>
                                     <td>
-                                        @if($customer->billing && $customer->billing->auto_disabled)
-                                            <span class="badge text-bg-warning">{{ $customer->billing->auto_disabled }}</span>
+                                        @if($billing?->auto_disable && $billing->auto_disable_date)
+                                            <span class="badge text-bg-warning">{{ \Carbon\Carbon::parse($billing->auto_disable_date)->format('d M, Y') }}</span>
                                         @else
                                             <span class="badge text-bg-secondary">{{ __('Disabled') }}</span>
                                         @endif
@@ -438,9 +441,9 @@
                         <h3 class="card-title fs-6 mb-0 fw-bold">
                             <i class="bi bi-graph-up-arrow me-2 text-info"></i>{{ __('Billing vs Collection Trend') }}
                         </h3>
-                        <span class="badge text-bg-light border text-muted">{{ __('Recent Months') }}</span>
+                        <span class="badge text-bg-light border text-muted">{{ __('Last 6 Months') }}</span>
                     </div>
-                    <div class="card-body p-2">
+                    <div class="card-body p-2" id="financialTrendData" data-chart="{{ json_encode($chartData) }}">
                         <div id="financialTrendChart" style="min-height: 220px;" wire:ignore></div>
                     </div>
                 </div>
@@ -472,7 +475,6 @@
                                 <th>{{ __('Transaction / Month') }}</th>
                                 <th>{{ __('Collected By') }}</th>
                                 <th class="text-end">{{ __('Collected (Credit)') }}</th>
-                                <th class="text-end">{{ __('Discount') }}</th>
                                 <th class="text-end pe-3">{{ __('Status') }}</th>
                             </tr>
                         </thead>
@@ -482,18 +484,17 @@
                                     <td class="ps-3 text-muted small">{{ $col->collection_date ? \Carbon\Carbon::parse($col->collection_date)->format('d M, Y H:i') : ($col->created_at ? $col->created_at->format('d M, Y H:i') : '---') }}</td>
                                     <td>
                                         <span class="badge text-bg-primary me-1"><i class="bi bi-cash me-1"></i>{{ __('Payment') }}</span> 
-                                        {{ $col->month_year ?? 'Standard Bill' }}
+                                        {{ $col->bill_month }}
                                     </td>
-                                    <td class="small text-muted">{{ $col->collected_by ?? 'Admin' }}</td>
+                                    <td class="small text-muted">{{ $col->collected_by ?? '---' }}</td>
                                     <td class="text-end text-success fw-bold">{{ number_format($col->collection_amount ?? 0, 2) }}</td>
-                                    <td class="text-end">{{ number_format($col->discount ?? 0, 2) }}</td>
                                     <td class="text-end pe-3">
-                                        <span class="badge text-bg-success">{{ ucfirst($col->payment_status ?? 'Paid') }}</span>
+                                        <span class="badge text-bg-{{ $col->payment_status ? 'success' : 'secondary' }}">{{ ucfirst($col->payment_status ?: __('Not recorded')) }}</span>
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="text-center py-4 text-muted small">
+                                    <td colspan="5" class="text-center py-4 text-muted small">
                                         <i class="bi bi-info-circle fs-5 d-block mb-1"></i>
                                         {{ __('No collection entries found for the selected period.') }}
                                     </td>
@@ -568,11 +569,11 @@
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Router') }}</span>
-                                    <span>{{ $ppp->router_name ?? 'Default' }}</span>
+                                    <span>{{ $ppp->router_name ?? '---' }}</span>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Profile') }}</span>
-                                    <span class="badge text-bg-info">{{ $ppp->profile ?? 'default' }}</span>
+                                    <span class="badge text-bg-info">{{ $ppp->profile ?? '---' }}</span>
                                 </li>
                                 @if($package && $ppp->profile && strtolower($ppp->profile) !== strtolower($package->package ?? $package->plan_label))
                                     <li class="list-group-item list-group-item-warning d-flex justify-content-between align-items-center py-1">
@@ -582,7 +583,7 @@
                                 @endif
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Service') }}</span>
-                                    <span>{{ $ppp->service ?? 'pppoe' }}</span>
+                                    <span>{{ $ppp->service ?? '---' }}</span>
                                 </li>
                             </ul>
                         </div>
@@ -590,19 +591,19 @@
                             <ul class="list-group list-group-flush border rounded">
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Local IP Address') }}</span>
-                                    <code>{{ $ppp->local_address ?? 'Auto' }}</code>
+                                    <code>{{ ($package->mikrotik_local_address ?? null) ?: $notAvailable }}</code>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Remote IP Address') }}</span>
-                                    <code>{{ $ppp->remote_address ?? 'Dynamic Pool' }}</code>
+                                    <code>{{ $ppp->ppp_remote_ip ?: __('Not fixed') }}</code>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Caller ID (Bind MAC)') }}</span>
-                                    <code>{{ $ppp->caller_id ?? 'Not bound' }}</code>
+                                    <code>{{ $ppp->caller_id ?: __('Not bound') }}</code>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Last Disconnect Info') }}</span>
-                                    <span class="text-muted small">{{ $ppp->comment ?? __('Normal / No event recorded') }}</span>
+                                    <span class="text-muted small">{{ collect([$ppp->last_logged_out, $ppp->last_disconnect_reason])->filter()->implode(' - ') ?: __('No event recorded') }}</span>
                                 </li>
                             </ul>
                         </div>
@@ -623,14 +624,14 @@
                 <h3 class="card-title fs-6 mb-0 fw-bold">
                     <i class="bi bi-speedometer2 me-2 text-primary"></i>{{ __('Bandwidth Traffic & Session Availability') }}
                 </h3>
-                <span class="badge text-bg-light border small text-muted">{{ __('PPPoE Live Telemetry') }}</span>
+                <button wire:click="fetchMikrotikSession" wire:loading.attr="disabled" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-arrow-clockwise me-1"></i>{{ __('Refresh') }}
+                </button>
             </div>
             <div class="card-body">
-                {{-- Fallback disclaimer per requirements --}}
                 <div class="alert alert-info py-2 small mb-3">
                     <i class="bi bi-info-circle me-1"></i>
-                    <strong>{{ __('Traffic Collector Notice:') }}</strong>
-                    {{ __('Real-time upload and download rates are polled directly via RouterOS API. Historical daily/monthly counters require an active NetFlow or SNMP collector service.') }}
+                    {{ $sessionMessage ?? $liveSession['message'] ?? __('Rates are read from the router when this tab is opened or refreshed. Traffic history is not recorded.') }}
                 </div>
 
                 <div class="row g-3 mb-3">
@@ -638,24 +639,24 @@
                         <div class="border rounded p-3 text-center bg-light">
                             <span class="text-muted small fw-semibold d-block mb-1">{{ __('Current Download Rate') }}</span>
                             <h4 class="fw-bold text-success mb-0">
-                                <i class="bi bi-arrow-down-circle me-1"></i>{{ $liveSession['rx_rate'] ?? '0.00' }} <small class="fs-6">Mbps</small>
+                                <i class="bi bi-arrow-down-circle me-1"></i>@if(isset($liveSession['download'])){{ $liveSession['download'] }} <small class="fs-6">Mbps</small>@else<small class="fs-6 text-muted">{{ $notAvailable }}</small>@endif
                             </h4>
-                            <small class="text-muted">{{ __('Assigned Speed:') }} {{ $package->bandwidth ?? 'N/A' }}</small>
+                            <small class="text-muted">{{ __('Assigned Speed:') }} {{ $packageSpeed ?? 'N/A' }}</small>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="border rounded p-3 text-center bg-light">
                             <span class="text-muted small fw-semibold d-block mb-1">{{ __('Current Upload Rate') }}</span>
                             <h4 class="fw-bold text-primary mb-0">
-                                <i class="bi bi-arrow-up-circle me-1"></i>{{ $liveSession['tx_rate'] ?? '0.00' }} <small class="fs-6">Mbps</small>
+                                <i class="bi bi-arrow-up-circle me-1"></i>@if(isset($liveSession['upload'])){{ $liveSession['upload'] }} <small class="fs-6">Mbps</small>@else<small class="fs-6 text-muted">{{ $notAvailable }}</small>@endif
                             </h4>
-                            <small class="text-muted">{{ __('Assigned Speed:') }} {{ $package->bandwidth ?? 'N/A' }}</small>
+                            <small class="text-muted">{{ __('Assigned Speed:') }} {{ $packageSpeed ?? 'N/A' }}</small>
                         </div>
                     </div>
                 </div>
 
                 {{-- Session History & Availability Table --}}
-                <h6 class="fw-bold fs-7 text-dark mb-2"><i class="bi bi-clock-history me-1"></i>{{ __('Recent Session Availability & Login Log') }}</h6>
+                <h6 class="fw-bold fs-7 text-dark mb-2"><i class="bi bi-clock-history me-1"></i>{{ __('Customer Portal Login Log') }}</h6>
                 <div class="table-responsive">
                     <table class="table table-sm table-hover border rounded mb-0">
                         <thead class="table-light">
@@ -671,12 +672,12 @@
                                 <tr>
                                     <td class="small">{{ \Carbon\Carbon::parse($ll->created_at)->format('d M, Y H:i:s') }}</td>
                                     <td><code>{{ $ll->ip_address }}</code></td>
-                                    <td><span class="badge text-bg-info">{{ $ll->action ?? 'Session Active' }}</span></td>
-                                    <td class="small text-muted text-truncate" style="max-width: 250px;">{{ $ll->user_agent ?? 'RouterOS Client' }}</td>
+                                    <td><span class="badge text-bg-info">{{ $ll->action ?? '---' }}</span></td>
+                                    <td class="small text-muted text-truncate" style="max-width: 250px;">{{ $ll->user_agent ?? '---' }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="text-center py-3 text-muted small">{{ __('No previous disconnect/login logs recorded for this account.') }}</td>
+                                    <td colspan="4" class="text-center py-3 text-muted small">{{ __('No portal logins recorded for this account.') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -721,15 +722,15 @@
                             <ul class="list-group list-group-flush border rounded">
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('OLT Device') }}</span>
-                                    <span class="fw-bold">{{ $onu->device->name ?? 'OLT Gateway' }}</span>
+                                    <span class="fw-bold">{{ $onu->device->name ?? 'N/A' }}</span>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('PON Port / Slot') }}</span>
-                                    <span>{{ $onu->frame_slot_port ?? 'PON 1' }}</span>
+                                    <span>{{ $onu->frame_slot_port ?? 'N/A' }}</span>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('ONU ID') }}</span>
-                                    <span>#{{ $onu->onu_id ?? '1' }}</span>
+                                    <span>{{ isset($onu->onu_id) ? '#'.$onu->onu_id : 'N/A' }}</span>
                                 </li>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <span class="text-muted">{{ __('Serial Number (SN)') }}</span>
@@ -782,16 +783,16 @@
             </div>
             <div class="card-body">
                 <p class="text-muted small mb-3">
-                    {{ __('Executes reachability checks on Gateway Router, validates PPPoE user status in database, and reads current optical signals without impacting live network traffic.') }}
+                    {{ __('Checks the stored billing, router, PPPoE and ONU records of this customer. The router and the OLT are not contacted.') }}
                 </p>
 
                 <div class="border rounded p-3 bg-light">
                     <h6 class="fw-bold mb-2">{{ __('Diagnostic Checkpoints:') }}</h6>
                     <ul class="mb-0 small">
-                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('Customer Ledger Verification:') }}</strong> {{ __('Verifies total charges against collections and balance integrity.') }}</li>
-                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('Gateway Router Reachability:') }}</strong> {{ __('Validates MikroTik server configuration and IP mapping.') }}</li>
-                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('PPPoE Credential Binding:') }}</strong> {{ __('Checks username and password consistency.') }}</li>
-                        <li><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('OLT & Optical Attenuation:') }}</strong> {{ __('Monitors optical power levels against standard threshold (-8 dBm to -26 dBm).') }}</li>
+                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('Customer Ledger:') }}</strong> {{ __('Shows the stored total, paid and due amounts.') }}</li>
+                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('Gateway Router:') }}</strong> {{ __('Checks that the router of this customer is configured.') }}</li>
+                        <li class="mb-1"><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('PPPoE Account:') }}</strong> {{ __('Checks that a PPPoE user is linked.') }}</li>
+                        <li><i class="bi bi-check2-circle text-success me-2"></i><strong>{{ __('OLT & Optical Attenuation:') }}</strong> {{ __('Compares the last recorded optical power with the standard range (-8 dBm to -27 dBm).') }}</li>
                     </ul>
                 </div>
             </div>
@@ -961,7 +962,12 @@
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('Device Ownership') }}</span>
-                                <span class="badge text-bg-light border">{{ __('Company Owned / Leased') }}</span>
+                                <span class="badge text-bg-light border">{{ match ($customerEquipments->firstWhere('status', 'active')?->ownership_type) {
+                                    'company_provided' => __('Company Provided / Leased'),
+                                    'customer_owned' => __('Customer Owned'),
+                                    'purchased_from_isp' => __('Sold by ISP'),
+                                    default => __('Not recorded'),
+                                } }}</span>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('Installation Date') }}</span>
@@ -969,7 +975,8 @@
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('Hardware Warranty') }}</span>
-                                <span class="badge text-bg-success">{{ __('Active Warranty') }}</span>
+                                @php $warranty = $customerEquipments->firstWhere('status', 'active')?->warranty_expiry_date; @endphp
+                                <span class="badge text-bg-{{ $warranty ? ($warranty->endOfDay()->isFuture() ? 'success' : 'danger') : 'secondary' }}">{{ $warranty ? $warranty->format('d M, Y') : __('Not recorded') }}</span>
                             </li>
                         </ul>
                     </div>
@@ -982,11 +989,11 @@
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('POP / Area Distribution') }}</span>
-                                <span>{{ $customer->customerAddress->first()?->zone ?? $customer->customerAddress->first()?->area ?? __('Default Zone') }}</span>
+                                <span>{{ $customer->official?->distribution_location ?: __('N/A') }}</span>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('Splitter / Port Location') }}</span>
-                                <code>{{ $onu ? ($onu->frame_slot_port ?? 'PON Port 1') : __('Unassigned') }}</code>
+                                <code>{{ $onu ? ($onu->frame_slot_port ?? 'N/A') : __('Unassigned') }}</code>
                             </li>
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="text-muted">{{ __('Assigned Sub-Reseller') }}</span>
@@ -1006,7 +1013,6 @@
                 <h3 class="card-title fs-6 mb-0 fw-bold">
                     <i class="bi bi-bell me-2 text-info"></i>{{ __('Customer SMS & Email Notifications') }}
                 </h3>
-                <span class="badge text-bg-light border small text-muted"><i class="bi bi-shield-lock me-1"></i>{{ __('Test Messages Suppressed') }}</span>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
@@ -1027,7 +1033,7 @@
                                     <td class="small text-muted">{{ Str::limit($notif->message, 60) }}</td>
                                     <td>
                                         <span class="badge text-bg-{{ $notif->status === 'sent' || $notif->status === 'delivered' ? 'success' : 'secondary' }}">
-                                            {{ ucfirst($notif->status ?? 'Sent') }}
+                                            {{ ucfirst($notif->status ?? '---') }}
                                         </span>
                                     </td>
                                 </tr>
@@ -1054,22 +1060,7 @@
             <div class="card-body p-0">
                 <div class="p-3 border-bottom bg-light">
                     <h6 class="fw-bold small text-dark mb-1"><i class="bi bi-file-earmark-lock me-1"></i>{{ __('Customer Documents & Attachments') }}</h6>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <div class="border rounded p-2 bg-white small d-flex align-items-center gap-2">
-                            <i class="bi bi-file-earmark-pdf text-danger fs-5"></i>
-                            <div>
-                                <span class="d-block fw-semibold">{{ __('Customer KYC / Registration Form') }}</span>
-                                <small class="text-muted">{{ __('Verified on file') }}</small>
-                            </div>
-                        </div>
-                        <div class="border rounded p-2 bg-white small d-flex align-items-center gap-2">
-                            <i class="bi bi-card-image text-primary fs-5"></i>
-                            <div>
-                                <span class="d-block fw-semibold">{{ __('National ID / Smart Card Photo') }}</span>
-                                <small class="text-muted">{{ __('Stored encrypted') }}</small>
-                            </div>
-                        </div>
-                    </div>
+                    <small class="text-muted">{{ __('Not available. Registration forms and ID photos are not stored in this system.') }}</small>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm table-hover mb-0">
@@ -1190,7 +1181,6 @@
                                     <option value="low">{{ __('Low') }}</option>
                                     <option value="medium">{{ __('Medium') }}</option>
                                     <option value="high">{{ __('High') }}</option>
-                                    <option value="urgent">{{ __('Urgent') }}</option>
                                 </select>
                             </div>
 
@@ -1232,11 +1222,12 @@
                                 <select wire:model.live="selectedInventoryItemId" class="form-select form-select-sm">
                                     <option value="">-- {{ __('Select Inventory Item (Optional)') }} --</option>
                                     @foreach($availableInventory as $inv)
-                                        <option value="{{ $inv->id }}">
+                                        <option value="{{ $inv->id }}" @disabled($inv->stock_quantity < 1)>
                                             {{ $inv->name }} (Stock: {{ $inv->stock_quantity }} {{ $inv->unit }}) - ৳{{ number_format($inv->selling_price, 2) }}
                                         </option>
                                     @endforeach
                                 </select>
+                                @error('selectedInventoryItemId') <span class="text-danger small d-block">{{ $message }}</span> @enderror
                                 <small class="text-muted" style="font-size: 0.72rem;">{{ __('Selecting stock item automatically auto-fills device details and deducts 1 unit from stock.') }}</small>
                             </div>
 
@@ -1316,11 +1307,11 @@
                             <div class="alert alert-light border small mb-3">
                                 <div class="d-flex justify-content-between">
                                     <span>{{ __('Current Plan:') }}</span>
-                                    <strong>{{ $package->plan_label ?? __('No Package Assigned') }}</strong>
+                                    <strong>{{ $packageName ?? __('No Package Assigned') }}</strong>
                                 </div>
                                 <div class="d-flex justify-content-between">
                                     <span>{{ __('Current Bandwidth / Price:') }}</span>
-                                    <span>{{ $package->speed ?? $package->bandwidth ?? 'N/A' }} / <strong>৳{{ number_format($customer->billing->monthly_rent ?? 0, 2) }}</strong></span>
+                                    <span>{{ $packageSpeed ?? 'N/A' }} / <strong>৳{{ number_format($customer->billing->monthly_rent ?? 0, 2) }}</strong></span>
                                 </div>
                             </div>
 
@@ -1330,7 +1321,7 @@
                                     <option value="">-- {{ __('Select New Package') }} --</option>
                                     @foreach($packages as $pkg)
                                         <option value="{{ $pkg->id }}">
-                                            {{ $pkg->plan_label }} - ৳{{ number_format($pkg->price, 2) }} ({{ $pkg->speed ?? $pkg->mikrotik_rate_limit ?? 'Standard' }})
+                                            {{ $pkg->plan_label ?: $pkg->package }} - ৳{{ number_format($pkg->price, 2) }}{{ ($pkg->speed ?: $pkg->mikrotik_rate_limit) ? ' ('.($pkg->speed ?: $pkg->mikrotik_rate_limit).')' : '' }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -1364,11 +1355,11 @@
             if (!chartEl || !window.ApexCharts) return;
 
             chartEl.innerHTML = '';
-            const chartData = @json($chartData);
+            const chartData = JSON.parse(document.querySelector('#financialTrendData').dataset.chart);
 
             const options = {
                 series: [
-                    { name: 'Billed (Plan)', data: chartData.billed },
+                    { name: 'Billed', data: chartData.billed },
                     { name: 'Collected', data: chartData.collected }
                 ],
                 chart: {
@@ -1395,8 +1386,6 @@
             chart.render();
         };
 
-        initFinancialChart();
-        document.addEventListener('livewire:navigated', initFinancialChart);
         $wire.on('tabChanged', () => setTimeout(initFinancialChart, 150));
     </script>
     @endscript

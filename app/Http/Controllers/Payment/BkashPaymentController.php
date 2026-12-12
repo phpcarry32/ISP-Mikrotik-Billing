@@ -188,7 +188,7 @@ class BkashPaymentController extends Controller
                     if ($customer) {
                         $this->paymentService->processSuccessPayment($customer, $amount, 'bkash', $trxID);
 
-                        return redirect()->route('filament.portal.pages.dashboard')
+                        return redirect()->route('filament.portal.pages.portal-dashboard')
                             ->with('success', 'Payment of BDT '.$amount.' received successfully via bKash. Your account is active.');
                     }
                 }
@@ -199,7 +199,7 @@ class BkashPaymentController extends Controller
                     ->with('error', 'Payment verification failed: '.($res['statusMessage'] ?? 'Unknown error'));
 
             } catch (DuplicatePaymentException) {
-                return redirect()->route('filament.portal.pages.dashboard')
+                return redirect()->route('filament.portal.pages.portal-dashboard')
                     ->with('info', 'This payment has already been processed.');
             } catch (\Exception $e) {
                 Log::error('bKash callback execution exception: '.$e->getMessage());
@@ -233,7 +233,7 @@ class BkashPaymentController extends Controller
         try {
             $this->paymentService->processSuccessPayment($customer, $amount, $gateway, $trxID);
 
-            return redirect()->route('filament.portal.pages.dashboard')
+            return redirect()->route('filament.portal.pages.portal-dashboard')
                 ->with('success', 'Payment of BDT '.$amount.' simulated successfully via '.strtoupper($gateway).'. Your account is active.');
         } catch (\Exception $e) {
             return redirect()->route('filament.portal.pages.pay-bill')

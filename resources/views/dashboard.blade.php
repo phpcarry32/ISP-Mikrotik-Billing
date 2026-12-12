@@ -55,7 +55,7 @@
             </div>
             <div class="col-12 col-sm-6 col-xl-3">
                 <div class="small-box text-bg-warning">
-                    <div class="inner"><p>{{ __('Outstanding dues') }}</p><h2>৳{{ number_format($billInformationData['due_amount'], 0) }}</h2></div>
+                    <div class="inner"><p>{{ __('Outstanding dues') }}</p><h2>৳{{ number_format(-1 * $billInformationData['due_amount'], 0) }}</h2></div>
                     <i class="small-box-icon bi bi-receipt" aria-hidden="true"></i>
                     <div class="dashboard-kpi-foot">{{ __('Monthly rent') }}: ৳{{ number_format($billInformationData['monthly_rent'], 0) }}</div>
                 </div>

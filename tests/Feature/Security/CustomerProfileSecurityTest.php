@@ -190,7 +190,7 @@ class CustomerProfileSecurityTest extends TestCase
         foreach (['success' => true, 'error' => false] as $type => $ok) {
             $this->router()->shouldReceive('kickPppActiveSession')->once()->with('lab', 'user1')->andReturn(['status' => $ok, 'message' => 'router answer']);
             $page = $this->profile($customer)->call('disconnectSession');
-            $this->assertStringContainsString('"type":"'.$type.'"', json_encode($page->effects['dispatches']));
+            $this->assertStringContainsString('"type":"'.$type.'"', json_encode(collect($page->effects['dispatches'])->where('name', 'flasher:render')->values()));
         }
     }
 }

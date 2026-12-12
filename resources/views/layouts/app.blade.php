@@ -5,13 +5,12 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#ffffff">
     <!-- ===============================================-->
     <!--    Document Title-->
     <!-- ===============================================-->
-    <title>{{ siteUrlSettings('site_title') ?? config('app.name') }}</title>
+    <title>@if (isset($header) && trim(strip_tags($header))){{ html_entity_decode(trim(strip_tags($header)), ENT_QUOTES) }} · @endif{{ siteUrlSettings('site_title') ?? config('app.name') }}</title>
 
     <x-site-favicon />
 
@@ -104,7 +103,8 @@
 
                 @include('layouts.partials.topnav')
                 @if (isset($header))
-                    <div class="isp-page-heading"><div class="isp-page-title">{{ $header }}</div></div>
+                    <div class="isp-page-heading">{{-- Pages pass headings of different levels; the page title is always the h1. --}}
+                        <div class="isp-page-title">@if (preg_match('/<h[1-6]\b/', $header)){!! preg_replace('/<(\/?)h[1-6]\b/', '<$1h1', $header) !!}@else<h1>{{ $header }}</h1>@endif</div></div>
                 @endif
                 <script>
                     var storedNavbarPosition = localStorage.getItem('navbarPosition');

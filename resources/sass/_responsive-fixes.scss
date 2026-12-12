@@ -1,0 +1,54 @@
+// Layout corrections shared by the admin pages. Loaded last.
+
+// The compact form sizes dropped the space Bootstrap keeps for the arrow, so it covered the text.
+.form-select { padding-right: 2rem; }
+.form-select-sm { padding-right: 1.75rem; }
+
+// 24px is the smallest target WCAG 2.2 accepts; touch screens get more.
+.btn-xs { min-width: 24px; min-height: 24px !important; }
+@media (pointer: coarse) {
+    .btn-xs, .btn-sm { min-width: 34px; min-height: 34px !important; }
+}
+
+.info-box-content { min-width: 0; }
+.info-box .info-box-text { white-space: normal; overflow-wrap: anywhere; }
+
+.profit-kpi-card .card-body { gap: 8px; }
+.profit-kpi-card .card-body > :first-child { min-width: 0; }
+.profit-kpi-card .card-body > :last-child { flex-shrink: 0; }
+
+@media (max-width: 575.98px) {
+    .profit-kpi-card h4 { font-size: 1.05rem !important; overflow-wrap: anywhere; }
+
+    .content form.d-flex { flex-wrap: wrap; }
+
+    // Tables that no .table-responsive wraps scroll inside their card instead of widening the page.
+    .content .card-body > .table,
+    .content .card-body > [class^="col"] > .table { display: block; max-width: 100%; overflow-x: auto; }
+
+    .customers-page .card-header { flex-wrap: wrap; }
+    .customers-page .customer-table-tools-slot { min-width: 0; width: 100%; margin: 0; }
+}
+
+// Table export buttons: the customer list's look on every other list.
+.content .dt-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+
+    .btn {
+        min-height: 32px;
+        margin: 0 !important;
+        padding: 5px 9px;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 4px !important;
+        background: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        font-size: 12px;
+        box-shadow: none;
+    }
+    .btn:hover { background: var(--bs-tertiary-bg); border-color: var(--bs-secondary-color); }
+}
+@media (max-width: 575.98px) {
+    .content .dt-container > .d-flex { flex-wrap: wrap; gap: 8px; }
+}

@@ -550,8 +550,8 @@ class NewCustomer extends Component
         $customer->email = $this->email;
         $customer->identification_no = $this->identification_no;
         $customer->photo_url = $photoPath;
-        $customer->mobile = '88'.$this->mobile;
-        $customer->alternative_mobile = '88'.$this->alternative_mobile;
+        $customer->mobile = ValidPhoneDigits::normalize($this->mobile);
+        $customer->alternative_mobile = ValidPhoneDigits::normalize($this->alternative_mobile);
         $customer->profession = $this->profession;
         $customer->ppp_user_id = $pppUser?->id;
         $customer->connection_date = $this->connection_date;

@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Http\Controllers\MikrotikController;
 use App\Models\CustomersInfo;
 use App\Models\NotificationLogs;
 use App\Models\PPPSecrets;
@@ -28,7 +27,7 @@ class SyncCustomerRouterAccess implements ShouldQueue
 
     public function __construct(public int $customerId) {}
 
-    public function handle(MikrotikController $router): void
+    public function handle(): void
     {
         $customer = CustomersInfo::with('pppUser')->find($this->customerId);
         $secret = $customer?->pppUser;
@@ -39,10 +38,10 @@ class SyncCustomerRouterAccess implements ShouldQueue
 
         // The local secret status is only changed once the router has accepted the change.
         if ($customer->status === 'active') {
-            $router->enablePPPSecret($customer->customer_unique_id, $secret->router_name, $secret->username);
+            $customer->setRouterAccess(true);
             PPPSecrets::whereKey($secret->id)->update(['status' => 'active']);
         } elseif (in_array($customer->status, ['inactive', 'disable'], true)) {
-            $router->disablePPPSecret($customer->customer_unique_id, $secret->router_name, $secret->username);
+            $customer->setRouterAccess(false);
             PPPSecrets::whereKey($secret->id)->update(['status' => 'disable']);
         }
     }
@@ -64,7 +63,7 @@ class SyncCustomerRouterAccess implements ShouldQueue
     public static function nowOrLater(CustomersInfo $customer): bool
     {
         try {
-            (new self($customer->id))->handle(app(MikrotikController::class));
+            (new self($customer->id))->handle();
 
             return true;
         } catch (\Throwable $e) {

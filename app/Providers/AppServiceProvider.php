@@ -71,6 +71,15 @@ class AppServiceProvider extends ServiceProvider
             \Spatie\Permission\Middleware\RoleMiddleware::class,
         ]);
 
+        // The SMS package protects its gateway pages with a login only, and they hold API keys.
+        $this->app->booted(function () {
+            foreach (app('router')->getRoutes() as $route) {
+                if (str_starts_with($route->uri(), 'sms-bridge')) {
+                    $route->middleware('access:sms-setup');
+                }
+            }
+        });
+
         // Optimize Livewire components in the specified directory
         Blaze::optimize()->in(resource_path('views/components'));
 

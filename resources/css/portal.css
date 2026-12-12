@@ -1,0 +1,15 @@
+/*
+   Portal entry. Filament ships layered Tailwind 4 styles. Tailwind 3's unlayered "*" variable
+   reset would override them (the phone sidebar stayed open and fields lost their borders),
+   so that reset goes in a layer below Filament's components.
+*/
+@layer base.portal {
+    @tailwind base;
+}
+
+@tailwind components;
+@tailwind utilities;
+
+.invalid-feedback {
+    display: inline !important;
+}

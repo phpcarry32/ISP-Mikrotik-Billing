@@ -96,7 +96,7 @@ class ResellerCustomerList extends Component
                 $bgColor = $colors[abs(crc32($row->customer_unique_id)) % count($colors)];
 
                 if (! empty($row->photo_url)) {
-                    $avatar = '<img src="'.e(asset('storage/'.$row->photo_url)).'" '
+                    $avatar = '<img src="'.e($row->photoUrl()).'" '
                         .'alt="'.e($row->customer_name).'" '
                         .'class="avatar avatar-2xl rounded-circle">';
                 } else {

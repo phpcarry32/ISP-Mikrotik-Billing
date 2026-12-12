@@ -149,7 +149,7 @@ class InventoryManager extends Component
                 'warranty_months' => $this->warranty_months,
                 'description' => $this->description,
             ]);
-            $this->dispatch('alert', ['type' => 'success', 'message' => 'Inventory item updated successfully.']);
+            flash()->success('Inventory item updated successfully.');
         } else {
             InventoryItem::create([
                 'name' => $this->name,
@@ -166,7 +166,7 @@ class InventoryManager extends Component
                 'description' => $this->description,
                 'status' => 'active',
             ]);
-            $this->dispatch('alert', ['type' => 'success', 'message' => 'New inventory item added successfully.']);
+            flash()->success('New inventory item added successfully.');
         }
 
         $this->showItemModal = false;
@@ -208,7 +208,7 @@ class InventoryManager extends Component
         }
 
         $this->showStockModal = false;
-        $this->dispatch('alert', ['type' => 'success', 'message' => "Stock adjusted for {$item->name}."]);
+        flash()->success('Stock adjusted for '.e($item->name).'.');
     }
 
     public function deleteItem(int $id)
@@ -219,12 +219,12 @@ class InventoryManager extends Component
 
         $item = InventoryItem::withCount('assignedEquipments')->findOrFail($id);
         if ($item->assigned_equipments_count > 0) {
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'Cannot delete item that has active or assigned customer equipments.']);
+            flash()->error('Cannot delete item that has active or assigned customer equipments.');
             return;
         }
 
         $item->delete();
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Inventory item deleted.']);
+        flash()->success('Inventory item deleted.');
     }
 
     public function render()

@@ -92,7 +92,7 @@ class RouterCoreTest extends TestCase
     {
         $router = $this->router(self::SSH, null, fn ($cmd) => str_contains($cmd, 'count-only') ? "0\r\n" : '');
 
-        $this->expectExceptionMessage('no such PPP secret');
+        $this->expectExceptionMessage('no such ppp secret');
         $router->singleWrite('lab', '/ppp secret set [find name="gone"] disabled=yes');
     }
 

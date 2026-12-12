@@ -67,7 +67,8 @@ class GatewayCallbackTest extends TestCase
         PaymentIntent::start($customer, 1000, 'aamarpay', 'portal', 'REF1');
         $this->gatewayReplies(['success' => true, 'transaction_id' => 'REF1', 'amount' => 1000, 'currency' => 'BDT', 'raw_response' => ['mer_txnid' => 'REF1']]);
 
-        $this->post(self::PORTAL.'/payment/aamarpay/callback', ['mer_txnid' => 'REF1']);
+        $this->post(self::PORTAL.'/payment/aamarpay/callback', ['mer_txnid' => 'REF1'])
+            ->assertRedirect(route('filament.portal.pages.portal-dashboard'))->assertSessionHas('flasher::envelopes');
         $this->post(self::PORTAL.'/payment/aamarpay/webhook', ['mer_txnid' => 'REF1']);
 
         $this->assertSame(1, CollectionSummary::count());
@@ -102,5 +103,12 @@ class GatewayCallbackTest extends TestCase
             $this->assertNotSame(200, $this->postJson($host.'/network/kick-session', ['customer_unique_id' => 'T1001'])->status());
             $this->assertNotSame(200, $this->getJson($host.'/network/router-health')->status());
         }
+    }
+
+    public function test_sms_gateway_keys_are_for_sms_staff_only(): void
+    {
+        $user = \App\Models\User::factory()->create();
+
+        $this->actingAs($user)->get('http://billing.localhost/sms-bridge')->assertForbidden();
     }
 }

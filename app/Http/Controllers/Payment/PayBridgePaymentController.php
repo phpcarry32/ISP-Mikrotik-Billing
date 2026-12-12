@@ -132,7 +132,7 @@ class PayBridgePaymentController extends Controller
     {
         $source = $intent->source ?? session('payment_intent_source');
 
-        return redirect()->route($source === 'quick_pay' ? 'quick.pay' : 'filament.portal.pages.dashboard')->with($level, $message);
+        return redirect()->route($source === 'quick_pay' ? 'quick.pay' : 'filament.portal.pages.portal-dashboard')->with($level, $message);
     }
 
     private function logPayment(PaymentIntent $intent, Request $request, string $via): void

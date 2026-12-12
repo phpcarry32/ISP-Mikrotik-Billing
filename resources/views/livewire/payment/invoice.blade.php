@@ -69,7 +69,7 @@
                                                         {{ $info_data->customer_name }} <br>
                                                         @foreach ($info_data->customerAddress as $address)
                                                             {{ $address->input_type_dropdown }},
-                                                            {{ $address->input_type_test }},
+                                                            {{ $address->input_type_text }},
                                                             {{ $address->input_type_textarea }}
                                                         @endforeach <br>
                                                         {{ $info_data->mobile }} <br>
@@ -115,7 +115,8 @@
                                                                     class='badge rounded-pill ms-2 badge-subtle-success'>{{ $info_data->pppUser->status ?? 'N/A' }}</span>
                                                             </td>
                                                             <td>
-                                                                {{ \Carbon\Carbon::parse($info_data->billing->billing_month)->format('M Y') }}
+                                                                {{-- The latest bill; before the first one, the opening bill --}}
+                                                                {{ \Carbon\Carbon::parse(\App\Models\PaymentSummary::where('customer_payment_unique_id', $info_data->customer_unique_id)->max('summary_date') ?? $info_data->billing->last_rollover_month ?? $info_data->billing->created_at)->format('M Y') }}
                                                                 <br>
                                                             </td>
                                                             <td class="text-end">

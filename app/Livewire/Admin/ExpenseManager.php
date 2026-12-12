@@ -440,9 +440,21 @@ class ExpenseManager extends Component
         $this->expenseInventoryItems = collect();
     }
 
+    /** Stock tracking belongs to an optional plugin. */
+    private function canTrackInventory(): bool
+    {
+        return class_exists(\Plugins\InventoryManager\Models\InventoryCategory::class);
+    }
+
     public function openTrackInventory(int $id): void
     {
         if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
+
+        if (! $this->canTrackInventory()) {
+            flash()->error(__('The Inventory Manager plugin is not installed.'));
+
             return;
         }
 
@@ -469,6 +481,12 @@ class ExpenseManager extends Component
     public function submitTrackInventory(): void
     {
         if (abortIfNoAccess(['Super Admin', 'Accountant'], ['manage-expenses'])) {
+            return;
+        }
+
+        if (! $this->canTrackInventory()) {
+            flash()->error(__('The Inventory Manager plugin is not installed.'));
+
             return;
         }
 
@@ -653,12 +671,13 @@ class ExpenseManager extends Component
 
         // Resellers for payout dropdown
         $resellers = Reseller::with('user')->where('status', 'active')->get();
+        $canTrackInventory = $this->canTrackInventory();
         $inventoryCategories = class_exists(\Plugins\InventoryManager\Models\InventoryCategory::class)
             ? \Plugins\InventoryManager\Models\InventoryCategory::all()
             : collect();
 
         return view('livewire.admin.expense-manager', compact(
-            'expenses', 'totals', 'grandTotal', 'categories', 'years', 'months', 'resellers', 'inventoryCategories'
+            'expenses', 'totals', 'grandTotal', 'categories', 'years', 'months', 'resellers', 'inventoryCategories', 'canTrackInventory'
         ))->layout('layouts.app');
     }
 }

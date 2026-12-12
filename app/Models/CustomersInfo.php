@@ -129,6 +129,12 @@ class CustomersInfo extends Model
         $router->singleWrite($secret->router_name, $command.($disabled ? ' disabled=yes' : ''));
     }
 
+    /** Staff uploads are stored in public/, portal uploads on the storage disk. */
+    public function photoUrl(): string
+    {
+        return asset(is_file(public_path($this->photo_url)) ? $this->photo_url : 'storage/'.$this->photo_url);
+    }
+
     /**
      * Switch this customer's service on or off on the router. Throws when the router refuses,
      * so call it inside the transaction that records the new status.

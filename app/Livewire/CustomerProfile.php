@@ -125,8 +125,11 @@ class CustomerProfile extends Component
         $validTabs = ['overview', 'billing', 'mikrotik', 'traffic', 'optical', 'diagnostics', 'tickets', 'equipment', 'notifications', 'activity'];
         if (in_array($tab, $validTabs)) {
             $this->activeTab = $tab;
-            if ($tab === 'mikrotik') {
+            if (in_array($tab, ['mikrotik', 'traffic'])) {
                 $this->fetchMikrotikSession();
+            }
+            if ($tab === 'billing') {
+                $this->dispatch('tabChanged'); // draws the chart, which exists on this tab only
             }
         }
     }
@@ -166,7 +169,7 @@ class CustomerProfile extends Component
 
         $customer = $this->getCustomerProperty();
         if (!$customer || !$customer->billing) {
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'No billing record exists for this customer.']);
+            flash()->error('No billing record exists for this customer.');
             return;
         }
 
@@ -178,10 +181,11 @@ class CustomerProfile extends Component
             ]);
 
             $this->showPaymentModal = false;
-            $this->dispatch('alert', ['type' => 'success', 'message' => 'Payment collected successfully.']);
+            flash()->success('Payment collected successfully.');
+            $this->dispatch('tabChanged'); // redraws the chart
         } catch (\Throwable $th) {
             report($th);
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'Payment failed: ' . $th->getMessage()]);
+            flash()->error('Payment failed: ' . e($th->getMessage()));
         }
     }
 
@@ -228,6 +232,10 @@ class CustomerProfile extends Component
                     'service' => $act['service'] ?? 'pppoe',
                     'sessionId' => $act['session-id'] ?? 'N/A',
                 ];
+
+                if ($this->activeTab === 'traffic') {
+                    $this->liveSession += $this->currentRates($router->router_name, '<'.$this->liveSession['service'].'-'.$customer->pppUser->username.'>');
+                }
             } else {
                 $this->liveSession = [
                     'isOffline' => true,
@@ -241,6 +249,24 @@ class CustomerProfile extends Component
         $this->isPollingSession = false;
     }
 
+    /**
+     * Current speed in Mbps, or nothing when the router did not answer.
+     */
+    private function currentRates(string $routerName, string $interface): array
+    {
+        $traffic = app(MikrotikController::class)->getLiveTraffic($routerName, $interface);
+        // A failed read comes back as zeros without the interface name.
+        if (! isset($traffic['name'])) {
+            return [];
+        }
+
+        // Seen from the router: it sends (tx) what the customer downloads.
+        return [
+            'download' => number_format($traffic['tx-bits-per-second'] / 1_000_000, 2),
+            'upload' => number_format($traffic['rx-bits-per-second'] / 1_000_000, 2),
+        ];
+    }
+
     public function disconnectSession()
     {
         $this->authorizeAccess(self::NETWORK);
@@ -249,11 +275,11 @@ class CustomerProfile extends Component
 
         $result = app(MikrotikController::class)->kickPppActiveSession($secret->router_name, $secret->username);
         if (!$result['status']) {
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'Disconnect failed: ' . $result['message']]);
+            flash()->error('Disconnect failed: ' . e($result['message']));
             return;
         }
 
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Active PPPoE session disconnected successfully.']);
+        flash()->success('Active PPPoE session disconnected successfully.');
         $this->fetchMikrotikSession();
     }
 
@@ -277,7 +303,7 @@ class CustomerProfile extends Component
     {
         $this->validate([
             'ticketSubject' => 'required|string|max:190',
-            'ticketPriority' => 'required|in:low,medium,high,urgent',
+            'ticketPriority' => 'required|in:low,medium,high',
             'ticketDescription' => 'required|string',
         ]);
 
@@ -295,7 +321,7 @@ class CustomerProfile extends Component
         ]);
 
         $this->showTicketModal = false;
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Support ticket created successfully.']);
+        flash()->success('Support ticket created successfully.');
     }
 
     public function runDiagnostics()
@@ -312,11 +338,10 @@ class CustomerProfile extends Component
 
         // 1. Database & Billing integrity
         if ($customer->billing) {
-            $calcDue = ($customer->billing->total_amount) - ($customer->billing->paid_amount);
             $this->diagnosticLog[] = [
                 'type' => 'success',
                 'time' => now()->format('H:i:s'),
-                'message' => 'Billing ledger validated. Total: ' . number_format($customer->billing->total_amount, 2) . ' | Paid: ' . number_format($customer->billing->paid_amount, 2) . ' | Balance: ' . number_format($customer->billing->due_amount, 2),
+                'message' => 'Billing record found. Total: ' . number_format($customer->billing->total_amount, 2) . ' | Paid: ' . number_format($customer->billing->paid_amount, 2) . ' | Balance: ' . number_format($customer->billing->due_amount, 2),
             ];
         } else {
             $this->diagnosticLog[] = [
@@ -363,7 +388,9 @@ class CustomerProfile extends Component
             $rx = $onu->rx_power;
             $status = $onu->status ?? 'unknown';
             $sigType = 'success';
-            if ($rx < -27 || $rx > -8) {
+            if (! $rx) {
+                $sigType = 'info';
+            } elseif ($rx < -27 || $rx > -8) {
                 $sigType = 'danger';
             } elseif ($rx < -24) {
                 $sigType = 'warning';
@@ -436,12 +463,12 @@ class CustomerProfile extends Component
             $this->changePackage($customer, $newPackage);
         } catch (\Throwable $e) {
             \Log::error('Package change for '.$customer->customer_unique_id.' failed: '.$e->getMessage());
-            $this->dispatch('alert', ['type' => 'error', 'message' => 'Package was not changed: ' . $e->getMessage()]);
+            flash()->error('Package was not changed: ' . e($e->getMessage()));
             return;
         }
 
         $this->showPackageModal = false;
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Customer package updated successfully.']);
+        flash()->success('Customer package updated successfully.');
     }
 
     private function changePackage(CustomersInfo $customer, PackageList $newPackage): void
@@ -527,35 +554,43 @@ class CustomerProfile extends Component
             return;
         }
 
-        $item = null;
-        if ($this->selectedInventoryItemId) {
-            $item = InventoryItem::find($this->selectedInventoryItemId);
-            if ($item && $item->stock_quantity > 0) {
-                $item->decrement('stock_quantity', 1);
+        $assigned = DB::transaction(function () use ($customer) {
+            $item = null;
+            if ($this->selectedInventoryItemId) {
+                // One statement, so that two people cannot both take the last unit.
+                if (! InventoryItem::whereKey($this->selectedInventoryItemId)->where('stock_quantity', '>', 0)->decrement('stock_quantity')) {
+                    return false;
+                }
+                $item = InventoryItem::find($this->selectedInventoryItemId);
             }
+
+            CustomerEquipment::create([
+                'customer_id' => $customer->id,
+                'inventory_item_id' => $item?->id,
+                'item_type' => $this->equipmentType,
+                'device_name' => $this->equipmentDeviceName,
+                'serial_number' => $this->equipmentSerial,
+                'mac_address' => $this->equipmentMac,
+                'ownership_type' => $this->equipmentOwnership,
+                'deposit_or_charge' => $this->equipmentDeposit ?: 0,
+                'assigned_date' => now(),
+                'warranty_expiry_date' => now()->addMonths($item ? $item->warranty_months : 12),
+                'status' => 'active',
+                'condition_notes' => $this->equipmentNotes,
+                'assigned_by' => auth()->id(),
+            ]);
+
+            return true;
+        });
+
+        if (! $assigned) {
+            $this->addError('selectedInventoryItemId', __('This item is out of stock.'));
+
+            return;
         }
 
-        $warrantyMonths = $item ? $item->warranty_months : 12;
-        $warrantyExpiry = now()->addMonths($warrantyMonths);
-
-        CustomerEquipment::create([
-            'customer_id' => $customer->id,
-            'inventory_item_id' => $this->selectedInventoryItemId,
-            'item_type' => $this->equipmentType,
-            'device_name' => $this->equipmentDeviceName,
-            'serial_number' => $this->equipmentSerial,
-            'mac_address' => $this->equipmentMac,
-            'ownership_type' => $this->equipmentOwnership,
-            'deposit_or_charge' => $this->equipmentDeposit ?? 0,
-            'assigned_date' => now(),
-            'warranty_expiry_date' => $warrantyExpiry,
-            'status' => 'active',
-            'condition_notes' => $this->equipmentNotes,
-            'assigned_by' => auth()->id(),
-        ]);
-
         $this->showAssignEquipmentModal = false;
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Equipment assigned to customer successfully.']);
+        flash()->success('Equipment assigned to customer successfully.');
     }
 
     /**
@@ -584,7 +619,7 @@ class CustomerProfile extends Component
             }
         }
 
-        $this->dispatch('alert', ['type' => 'success', 'message' => 'Equipment returned and restocked in inventory.']);
+        flash()->success($eq->inventory_item_id ? 'Equipment returned and restocked in inventory.' : 'Equipment returned.');
     }
 
     public function markEquipmentDamaged(int $equipmentId)
@@ -595,7 +630,7 @@ class CustomerProfile extends Component
             'return_date' => now(),
         ]);
 
-        $this->dispatch('alert', ['type' => 'warning', 'message' => 'Equipment marked as damaged.']);
+        flash()->warning('Equipment marked as damaged.');
     }
 
     public function getCustomerProperty()
@@ -610,6 +645,7 @@ class CustomerProfile extends Component
             'primaryOnu.device',
             'primaryOnu.ponPort',
             'oltOnus.device',
+            'official',
             'reseller',
         ])->where('customer_unique_id', $this->customerUniqueId)->firstOrFail();
     }
@@ -620,6 +656,39 @@ class CustomerProfile extends Component
     private function mentionsCustomer(?string $text): bool
     {
         return preg_match('/(?<![\w-])'.preg_quote($this->customerUniqueId, '/').'(?![\w-])/u', (string) $text) === 1;
+    }
+
+    /**
+     * Charges and collections of the last six months, as recorded. A month without a bill is 0.
+     */
+    private function monthlyChartData(): array
+    {
+        $start = now()->startOfMonth()->subMonths(5);
+        $end = now()->endOfMonth();
+        $byMonth = fn ($rows, string $date, callable $amount) => $rows
+            ->groupBy(fn ($row) => Carbon::parse($row->$date)->format('Y-m'))
+            ->map(fn ($rows) => round((float) $rows->sum($amount), 2));
+
+        // The charge of the month itself; previous_due and advance are carried over from earlier months.
+        $billed = $byMonth(
+            PaymentSummary::where('customer_payment_unique_id', $this->customerUniqueId)->whereBetween('summary_date', [$start, $end])->get(),
+            'summary_date',
+            fn ($bill) => $bill->monthly_rent + $bill->additional_charge + $bill->vat - $bill->discount,
+        );
+        $collected = $byMonth(
+            CollectionSummary::where('customer_collection_unique_id', $this->customerUniqueId)->whereBetween('collection_date', [$start, $end])->get(),
+            'collection_date',
+            fn ($payment) => $payment->collection_amount,
+        );
+
+        $data = ['categories' => [], 'billed' => [], 'collected' => []];
+        for ($month = $start->copy(); $month->lte($end); $month->addMonth()) {
+            $data['categories'][] = $month->format('M Y');
+            $data['billed'][] = $billed[$month->format('Y-m')] ?? 0;
+            $data['collected'][] = $collected[$month->format('Y-m')] ?? 0;
+        }
+
+        return $data;
     }
 
     public function render()
@@ -649,24 +718,6 @@ class CustomerProfile extends Component
             ->filter(fn ($log) => ($log->table_name === 'customers_infos' && (int) $log->record_id === $customer->id)
                 || $this->mentionsCustomer($log->old_data . ' ' . $log->new_data))
             ->take(15);
-
-        // Chart Data: Last 6 months collections summary
-        $monthlyChartData = [
-            'categories' => ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-            'billed' => [
-                (float)($customer->billing->monthly_rent ?? 0),
-                (float)($customer->billing->monthly_rent ?? 0),
-                (float)($customer->billing->monthly_rent ?? 0),
-                (float)($customer->billing->monthly_rent ?? 0),
-                (float)($customer->billing->monthly_rent ?? 0),
-                (float)($customer->billing->monthly_rent ?? 0),
-            ],
-            'collected' => [
-                (float)($customer->billing->paid_amount ?? 0),
-                0, 0, 0, 0,
-                (float)($customer->billing->paid_amount ?? 0),
-            ],
-        ];
 
         // Packages list for Change Package modal
         $packages = $this->packages()->orderBy('plan_label')->get();
@@ -711,7 +762,7 @@ class CustomerProfile extends Component
             'collections' => $collections,
             'tickets' => $tickets,
             'logs' => $logs,
-            'chartData' => $monthlyChartData,
+            'chartData' => $this->activeTab === 'billing' ? $this->monthlyChartData() : null,
             'packages' => $packages,
             'notifications' => $notifications,
             'loginLogs' => $loginLogs,

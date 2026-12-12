@@ -64,7 +64,7 @@ class PortalPanelProvider extends PanelProvider
                     ->sort(5),
             ])
             ->assets([
-                Css::make('portal-custom-styles', Vite::asset('resources/css/app.css')),
+                Css::make('portal-custom-styles', Vite::asset('resources/css/portal.css')),
                 Js::make('portal-custom-js', Vite::asset('resources/js/app.js'))->module(),
             ])
             ->renderHook(

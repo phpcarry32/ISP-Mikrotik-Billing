@@ -122,6 +122,20 @@ class MonthEndTest extends TestCase
         $this->assertSame(5, \App\Models\CustomersInfo::where('status', 'disable')->count());
     }
 
+    public function test_a_static_ip_customer_is_suspended_through_the_queue(): void
+    {
+        $this->travelTo('2026-06-15 00:05:00');
+        $router = $this->fakeRouter();
+        $router->shouldReceive('disablePPPSecret')->never();
+        $router->shouldReceive('toggleSimpleQueue')->once()->with('lab', 'user1', false)->andReturn('OK');
+        $this->overdueCustomers(1);
+        PPPSecrets::query()->update(['service' => 'static']);
+
+        app(ScheduledTasksController::class)->userDisable();
+
+        $this->assertSame(1, \App\Models\CustomersInfo::where('status', 'disable')->count());
+    }
+
     public function test_nobody_is_marked_suspended_when_the_router_refuses(): void
     {
         $this->travelTo('2026-06-15 00:05:00');

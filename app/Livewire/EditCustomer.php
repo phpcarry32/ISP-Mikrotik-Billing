@@ -842,6 +842,8 @@ class EditCustomer extends Component
     private function updateStatus(CustomersInfo $customer, string $status): bool
     {
         return DB::transaction(function () use ($customer, $status) {
+            $wasConnected = in_array($customer->status, ['active', 'free'], true) && $customer->pppUser?->status === 'active';
+
             if ($customer->pppUser && $status === 'active') {
                 // Generate bill if not already generated, and reset BillingInfo only when newly generated
                 ScheduledTasksController::generateBillForActivation($customer->customer_unique_id);
@@ -849,11 +851,13 @@ class EditCustomer extends Component
 
             $customer->update(['status' => $status]);
 
-            if ($customer->pppUser && $status !== 'free') {
-                $customer->pppUser->update(['status' => $status]);
+            // "Free" is service without a bill: someone who was cut off has to be connected again.
+            if ($customer->pppUser && ($status !== 'free' || ! $wasConnected)) {
+                $connected = in_array($status, ['active', 'free'], true);
+                $customer->pppUser->update(['status' => $connected ? 'active' : $status]);
 
                 // Last: a refusal by the router undoes everything above.
-                $customer->setRouterAccess($status === 'active');
+                $customer->setRouterAccess($connected);
             }
 
             return true;

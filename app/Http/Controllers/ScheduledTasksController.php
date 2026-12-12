@@ -556,12 +556,18 @@ class ScheduledTasksController extends Controller
                     if ($router) {
                         try {
                             // Use centralized redirection logic (Profile=Expired + Kick Session)
-                            $disableStatus = app(MikrotikController::class)->disablePPPSecret(
-                                $customer->customer_unique_id,
-                                $router->router_name,
-                                $pppUser->username,
-                                false
-                            );
+                            if ($pppUser->service === 'static') {
+                                // Static-IP customers have a queue, not a PPP secret.
+                                $customer->setRouterAccess(false);
+                                $disableStatus = 'soft';
+                            } else {
+                                $disableStatus = app(MikrotikController::class)->disablePPPSecret(
+                                    $customer->customer_unique_id,
+                                    $router->router_name,
+                                    $pppUser->username,
+                                    false
+                                );
+                            }
 
                             if ($disableStatus === 'fallback') {
                                 $fallbackIDs[] = $customer->customer_unique_id.' ('.$pppUser->username.')';

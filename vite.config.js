@@ -9,6 +9,7 @@ export default defineConfig(({ command }) => {
             laravel({
                 input: [
                     'resources/css/app.css',
+                    'resources/css/portal.css',
                     'resources/sass/app.scss',
                     'resources/js/app.js',
                     'resources/sass/main-site.scss',

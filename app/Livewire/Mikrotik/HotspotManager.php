@@ -1130,8 +1130,7 @@ class HotspotManager extends Component
     {
         $pkg = collect($this->hotspotPackages)->firstWhere('package', $this->v_profile);
         if ($pkg) {
-            $this->v_price = (float) $pkg->price;
-            $this->v_limit_uptime = $pkg->validity ?? '';
+            $this->v_price = (float) $pkg->price; // packages carry no time limit, so keep the chosen one
         }
     }
 

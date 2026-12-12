@@ -279,7 +279,7 @@ class SslCommerzPaymentController extends Controller
                             ])
                             ->log("Duplicate payment replay attempt blocked for customer " . ($customer?->customer_name ?? 'Unknown') . " (ID: " . ($customer?->customer_unique_id ?? 'N/A') . "). TrxID: {$trxID}, ValID: {$valId}");
 
-                        return redirect()->route('filament.portal.pages.dashboard')
+                        return redirect()->route('filament.portal.pages.portal-dashboard')
                             ->with('info', 'This payment has already been credited.');
                     }
 
@@ -307,7 +307,7 @@ class SslCommerzPaymentController extends Controller
                             ])
                             ->log("Payment of BDT {$validatedAmount} received successfully via SSLCommerz for {$customer->customer_name} (ID: {$customer->customer_unique_id}). TrxID: {$trxID}");
 
-                        return redirect()->route('filament.portal.pages.dashboard')
+                        return redirect()->route('filament.portal.pages.portal-dashboard')
                             ->with('success', 'Payment of BDT '.$validatedAmount.' received successfully via SSLCommerz. Your account is active.');
                     }
                 }

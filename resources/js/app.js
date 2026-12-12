@@ -13,6 +13,7 @@ import './adminlte-sidebar';
 import './icon-catalog';
 import './dashboard';
 import './admin-navigation-search';
+import './form-labels';
 import 'bootstrap';
 import * as bootstrap from 'bootstrap';
 
