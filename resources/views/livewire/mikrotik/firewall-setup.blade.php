@@ -1,7 +1,7 @@
 <div class="zoom-in">
     <x-slot name="header">{{ __('Firewall Setup') }}</x-slot>
 
-    <div class="d-flex align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <i class="bi bi-shield-fill text-danger fs-5"></i>
         <select class="form-select form-select-sm w-auto" wire:model.live="selectedRouter">
             <option value="">{{ __('-- Select Router --') }}</option>

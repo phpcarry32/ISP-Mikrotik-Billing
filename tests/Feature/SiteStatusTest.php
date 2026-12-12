@@ -23,8 +23,8 @@ class SiteStatusTest extends TestCase
 
     public function test_site_is_accessible_when_active_and_no_maintenance()
     {
-        $response = $this->get('http://localhost/');
-        $response->assertStatus(200);
+        $this->get('http://localhost/')->assertRedirect(route('login'));
+        $this->get('http://localhost/all-packages')->assertStatus(200);
     }
 
     public function test_site_and_portal_redirect_or_show_maintenance_when_maintenance_is_on()

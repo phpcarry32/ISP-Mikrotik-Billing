@@ -77,7 +77,7 @@ class CustomerList extends Component
         $statusFilter = ['pending', 'disable', 'free', 'inactive'];
 
         $data = CustomersInfo::visibleTo(auth()->user())
-            ->with(['billing', 'pppUser', 'customerAddress', 'official', 'package', 'reseller.user'])
+            ->with(['billing:id,customer_bill_unique_id,monthly_rent,previous_due,additional_charge,vat,discount,advance,total_amount,paid_amount,due_amount,auto_disable,auto_disable_date,auto_disable_month', 'pppUser:id,username,router_name', 'customerAddress', 'package:id,package,price'])
             ->select('customers_infos.*');
 
         // Router Filter
@@ -127,11 +127,19 @@ class CustomerList extends Component
                 $data->whereNotIn('status', $statusFilter);
         }
 
+        $resellerNames = Reseller::with('user')->get()->mapWithKeys(fn ($reseller) => [$reseller->id => $reseller->company ?: ($reseller->user?->name ?? __('Reseller'))]);
+
+        // The same few questions come up for every row.
+        $answers = [];
+        $can = function (array $permissions) use (&$answers) {
+            return $answers[implode('|', $permissions)] ??= hasAccess(['Super Admin'], $permissions);
+        };
+
         return DataTables::eloquent($data)
             ->addIndexColumn()
-            ->addColumn('customer_identity', function ($row) {
-                $resellerBadge = $row->reseller_id && $row->reseller
-                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.e($row->reseller->company ?: ($row->reseller->user?->name ?? __('Reseller'))).'</span>'
+            ->addColumn('customer_identity', function ($row) use ($resellerNames) {
+                $resellerBadge = $resellerNames->has($row->reseller_id)
+                    ? ' <span class="badge ms-1" style="background-color: rgba(111, 66, 193, 0.1); color: rgb(111, 66, 193); border: 1px solid rgba(111, 66, 193, 0.25); font-size: 0.75rem;"><i class="bi bi-person-badge me-1"></i>'.e($resellerNames[$row->reseller_id]).'</span>'
                     : '';
 
                 // Round avatar: photo if exists, else coloured initials
@@ -195,7 +203,7 @@ class CustomerList extends Component
                        '</div>';
             })
             ->addColumn('connection_details', function ($row) {
-                return '<div class="mb-1 fw-bold text-dark"><i class="bi bi-person-fill"></i> '.e($row->pppUser->username ?? 'N/A').'<span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 ms-1"><i class="bi bi-router-fill me-1"></i>'.e($row->pppUser->router_name ?? 'N/A').'</span></div><div class="badge bg-success bg-opacity-10 text-dark border border-info border-opacity-25"><i class="bi bi-package me-1"></i>'.e($row->package->package ?? 'N/A').'</span><span class="text-white px-1 py-0 fw-bold"><i class="bi bi-cash me-1"></i>'.($row->package->price ?? 'N/A').'</span></div>';
+                return '<div class="mb-1 fw-bold text-dark"><i class="bi bi-person-fill"></i> '.e($row->pppUser->username ?? 'N/A').'<span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 ms-1"><i class="bi bi-router-fill me-1"></i>'.e($row->pppUser->router_name ?? 'N/A').'</span></div><div class="badge bg-success bg-opacity-10 text-dark border border-info border-opacity-25"><i class="bi bi-package me-1"></i>'.e($row->package->package ?? 'N/A').'</span><span class="text-dark px-1 py-0 fw-bold"><i class="bi bi-cash me-1"></i>'.($row->package->price ?? 'N/A').'</span></div>';
             })
             ->addColumn('billing_summary', function ($row) {
                 $bill = number_format($row->billing?->total_amount ?? 0, 2);
@@ -218,7 +226,7 @@ class CustomerList extends Component
                        '<div class="text-primary fw-bold" style="font-size: 0.75rem"><i class="bi bi-calendar-x me-1"></i>'.$disableDate.'</div>'.
                        '<div class="text-muted" style="font-size: 0.7rem">Ext: '.($row->billing?->auto_disable_month ?? 0).' Mon</div>';
             })
-            ->addColumn('action', function ($row) {
+            ->addColumn('action', function ($row) use ($can) {
                 $encId = encrypt($row->customer_unique_id);
                 $profile_btn   = '<a href="'.route('customers.show', $encId).'" class="btn btn-sm btn-outline-primary" title="Profile"><i class="bi bi-person-lines-fill"></i></a>';
                 $enable_btn    = '<button onclick="confirmEnableCustomer(\''.$encId.'\')" class="btn btn-sm btn-success" title="Enable"><i class="bi bi-power"></i></button>';
@@ -229,44 +237,44 @@ class CustomerList extends Component
                 $btns = '<div class="action-btns d-flex justify-content-center gap-1">'.$profile_btn;
 
                 if ($row->status === 'pending') {
-                    if (hasAccess(['Super Admin'], ['edit-customer', 'enable-pending-customer', 'delete-customer'])) {
+                    if ($can(['edit-customer', 'enable-pending-customer', 'delete-customer'])) {
                         $btns .= $customers_edit_btn.$enable_btn.$delete_btn;
-                    } elseif (hasAccess(['Super Admin'], ['edit-customer'])) {
+                    } elseif ($can(['edit-customer'])) {
                         $btns .= $customers_edit_btn;
-                    } elseif (hasAccess(['Super Admin'], ['enable-pending-customer'])) {
+                    } elseif ($can(['enable-pending-customer'])) {
                         $btns .= $enable_btn;
-                    } elseif (hasAccess(['Super Admin'], ['delete-customer'])) {
+                    } elseif ($can(['delete-customer'])) {
                         $btns .= $delete_btn;
                     }
                 } elseif ($row->status === 'disable') {
-                    if (hasAccess(['Super Admin'], ['edit-customer', 'enable-pending-customer', 'delete-customer'])) {
+                    if ($can(['edit-customer', 'enable-pending-customer', 'delete-customer'])) {
                         $btns .= $customers_edit_btn.$enable_btn.$delete_btn;
-                    } elseif (hasAccess(['Super Admin'], ['edit-customer'])) {
+                    } elseif ($can(['edit-customer'])) {
                         $btns .= $customers_edit_btn;
-                    } elseif (hasAccess(['Super Admin'], ['enable-pending-customer'])) {
+                    } elseif ($can(['enable-pending-customer'])) {
                         $btns .= $enable_btn;
-                    } elseif (hasAccess(['Super Admin'], ['delete-customer'])) {
+                    } elseif ($can(['delete-customer'])) {
                         $btns .= $delete_btn;
                     }
                 } elseif ($row->status === 'inactive') {
-                    if (hasAccess(['Super Admin'], ['edit-customer', 'delete-customer'])) {
+                    if ($can(['edit-customer', 'delete-customer'])) {
                         $btns .= $customers_edit_btn.$delete_btn;
-                    } elseif (hasAccess(['Super Admin'], ['edit-customer'])) {
+                    } elseif ($can(['edit-customer'])) {
                         $btns .= $customers_edit_btn;
-                    } elseif (hasAccess(['Super Admin'], ['delete-customer'])) {
+                    } elseif ($can(['delete-customer'])) {
                         $btns .= $delete_btn;
                     }
                 } else {
-                    if (hasAccess(['Super Admin'], ['edit-customer', 'update-bill'])) {
+                    if ($can(['edit-customer', 'update-bill'])) {
                         $btns .= $customers_edit_btn.$bill_edit_btn;
-                    } elseif (hasAccess(['Super Admin'], ['edit-customer'])) {
+                    } elseif ($can(['edit-customer'])) {
                         $btns .= $customers_edit_btn;
-                    } elseif (hasAccess(['Super Admin'], ['update-bill'])) {
+                    } elseif ($can(['update-bill'])) {
                         $btns .= $bill_edit_btn;
                     }
                 }
 
-                if ($row->pppUser && !empty($row->pppUser->router_name) && hasAccess(['Super Admin'], ['push-customers'])) {
+                if ($row->pppUser && !empty($row->pppUser->router_name) && $can(['push-customers'])) {
                     $push_btn = '<button onclick="confirmPushCustomer(\''.$encId.'\')" class="btn btn-sm btn-warning text-white" title="Push to MikroTik"><i class="bi bi-cloud-arrow-up"></i></button>';
                     $btns .= $push_btn;
                 }
@@ -274,6 +282,12 @@ class CustomerList extends Component
                 return $btns.'</div>';
             })
             ->rawColumns(['customer_identity', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
+            // The browser holds the whole list (totals, search, export), so send only what it shows.
+            ->only([
+                'DT_RowIndex', 'customer_identity', 'customers_address', 'billing_breakdown', 'connection_details', 'billing_summary', 'disable_details', 'action',
+                'customer_unique_id', 'customer_name', 'mobile', 'ppp_user.username', 'ppp_user.router_name',
+                'billing.monthly_rent', 'billing.previous_due', 'billing.additional_charge', 'billing.vat', 'billing.discount', 'billing.advance', 'billing.total_amount', 'billing.paid_amount', 'billing.due_amount',
+            ])
             ->make(true);
     }
 

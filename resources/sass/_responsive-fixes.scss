@@ -52,3 +52,7 @@
 @media (max-width: 575.98px) {
     .content .dt-container > .d-flex { flex-wrap: wrap; gap: 8px; }
 }
+
+// A long value without spaces must wrap instead of pushing its table out of the card.
+.content .card-body > .table td,
+.content .card-body > [class^="col"] > .table td { overflow-wrap: anywhere; }

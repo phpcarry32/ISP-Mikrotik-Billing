@@ -221,6 +221,15 @@ class AdminPagesTest extends TestCase
         $this->assertSame(0, NotificationLogs::whereNull('read_by')->count());
     }
 
+    public function test_server_monitoring_is_for_the_super_admin(): void
+    {
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::allows('viewPulse'));
+        $this->actingAs($this->staff(['view-customer']));
+        $this->assertFalse(\Illuminate\Support\Facades\Gate::allows('viewPulse'));
+        $this->actingAs($this->staff([], ['Super Admin']));
+        $this->assertTrue(\Illuminate\Support\Facades\Gate::allows('viewPulse'));
+    }
+
     public function test_a_suspended_reseller_is_signed_out_everywhere(): void
     {
         $this->actingAs($this->reseller(['payment-collection']))->get(route('payment-collection'))->assertOk();

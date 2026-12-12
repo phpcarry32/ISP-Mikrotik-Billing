@@ -4,6 +4,19 @@ Date of inspection: 13 December 2026. Laravel 12, Livewire, Filament customer po
 
 This document lists every module, page, menu entry, route, component, scheduled task, gateway, API and plugin found in the code, and grades each one. The companion file `DUPLICATE_AND_UNNECESSARY_FEATURES.md` gives a recommendation for everything graded D, E or F. Nothing was removed.
 
+## Status after the fixes (13 December 2026)
+
+The text below describes the state found during the inspection. Since then:
+
+| Status | Items |
+|---|---|
+| Fixed and tested | E02, E05, E06, E07, E08, E09, E10, E11, E12, E13, E14, E19, F13; the open SMS Bridge pages; the open Notifications page; F03 (Pulse is now for the Super Admin only) |
+| Fixed, needs one command | E15: the permissions exist after `php artisan db:seed --class=PermissionSeeder` |
+| Made safe, feature still absent | E03 (page closed to everyone), E04 (buttons hidden while the plugin is not installed) |
+| Still open | E01, E16, E17, E18, E20, every D item, and the other F items. They need a decision from the owner |
+
+Details are in `FIXES_IMPLEMENTED.md`. The route list now has 212 routes instead of 218, because of E19.
+
 ## How to read it
 
 | Class | Meaning |

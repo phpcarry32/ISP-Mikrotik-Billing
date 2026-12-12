@@ -10,12 +10,13 @@ class ExampleTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * A basic test example.
+     * The site has no public home page.
      */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_the_main_address_opens_the_login(): void
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
+        $response->assertRedirect(route('login'));
+        $this->get(route('login'))->assertOk();
     }
 }

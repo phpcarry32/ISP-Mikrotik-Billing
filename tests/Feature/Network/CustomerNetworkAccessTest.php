@@ -123,4 +123,17 @@ class CustomerNetworkAccessTest extends TestCase
             Livewire::test(PortalTrafficMonitor::class)->assertSet('selectedInterface', $expected);
         }
     }
+
+    public function test_a_portal_login_keeps_the_pppoe_password_readable(): void
+    {
+        $secret = $this->customer()->pppUser;
+
+        // The second value is an account an earlier login already turned into a hash.
+        foreach (['line-pass', bcrypt('line-pass')] as $stored) {
+            $secret->update(['password' => $stored]);
+            $this->assertTrue(\Illuminate\Support\Facades\Auth::guard('ppp')->attempt(['username' => $secret->username, 'password' => 'line-pass']));
+            $this->assertSame('line-pass', $secret->fresh()->password);
+        }
+        $this->assertFalse(\Illuminate\Support\Facades\Auth::guard('ppp')->attempt(['username' => $secret->username, 'password' => 'wrong']));
+    }
 }

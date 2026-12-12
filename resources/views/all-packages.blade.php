@@ -55,14 +55,7 @@
             {{-- Nav Links --}}
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
                 <ul class="nav navbar-nav ms-auto mb-2 mb-lg-0">
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#banner">{{ __('Home') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#features">{{ __('Service') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#gallery">{{ __('Gallery') }}</a></li>
                     <li class="nav-item"><a class="nav-link active fw-bold text-success" href="{{ route('all-packages') }}">{{ __('Packages') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#team">{{ __('Team') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#blog">{{ __('Blog') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#testimonial">{{ __('Testimonial') }}</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}#contact-form">{{ __('Contact') }}</a></li>
                 </ul>
             </div>
 
@@ -414,8 +407,7 @@
                     </div>
                     <div class="col-md-6 text-md-end text-center">
                         <p class="text-muted small mb-0">
-                            Designed & Develoved by : <a href="https://codepagol.com" target="_blank" class="text-muted text-decoration-none fw-semibold">CodePagol</a>
-                        </p>
+                         </p>
                     </div>
                 </div>
             </div>

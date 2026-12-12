@@ -38,7 +38,7 @@ class PortalPanelProvider extends PanelProvider
             ->domain('portal.'.$baseDomain)
             ->favicon(site_image(siteUrlSettings('site_favicon'), 'images/favicon.png'))
             ->brandLogo(site_image(siteUrlSettings('site_logo'), 'images/favicon.png'))
-            ->brandName(siteUrlSettings('site_name') ?? 'Code Pagol')
+            ->brandName(siteUrlSettings('site_name') ?? config('app.name'))
             ->brandLogoHeight('3.5rem')
             ->login(Login::class)
             ->registration((siteUrlSettings('portal_registration_enabled') ?? 1) ? Register::class : null)

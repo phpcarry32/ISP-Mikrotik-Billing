@@ -72,7 +72,8 @@ if ($currentHost && !in_array($currentHost, [$baseDomain, 'portal.'.$baseDomain,
 
 // Main domain
 Route::domain($baseDomain)->group(function () {
-    Route::get('/', [MainSiteController::class, 'index'])->name('welcome');
+    // No public home page: the main address opens the staff login (signed-in staff go on to the dashboard).
+    Route::get('/', fn () => redirect()->route('login'))->name('welcome');
     Route::get('/all-packages', [MainSiteController::class, 'allPackages'])->name('all-packages');
     Route::get('/lang/{locale}', function ($locale) {
         if (in_array($locale, ['en', 'bn'])) {

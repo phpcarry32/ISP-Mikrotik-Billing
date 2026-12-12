@@ -212,7 +212,7 @@
         </form>
 
         <div class="footer-links">
-            {{ __('Want to pay online?') }} <a href="{{ url('/') }}">{{ __('Go to Payment Portal') }}</a>
+            {{ __('Want to pay online?') }} <a href="{{ route('quick.pay') }}">{{ __('Go to Payment Portal') }}</a>
         </div>
     </div>
 </body>

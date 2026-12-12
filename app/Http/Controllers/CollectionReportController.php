@@ -30,9 +30,9 @@ class CollectionReportController extends Controller
         // }
         if ($request->ajax()) {
             $query = CollectionSummary::with([
-                'customer',
-                'customer.pppUser',
-                'customer.billing',
+                'customer:id,customer_unique_id,customer_name,mobile,ppp_user_id',
+                'customer.pppUser:id,username',
+                'customer.billing:id,customer_bill_unique_id,monthly_rent,discount,due_amount',
                 'customer.customerAddress',
             ]);
 
@@ -71,6 +71,8 @@ class CollectionReportController extends Controller
                     $userMap[strtolower(trim($u->email))] = trim($u->name);
                 }
             }
+
+            $invoicePrefix = siteUrlSettings('site_invoice_prefix');
 
             return DataTables::of($query)
                 ->addIndexColumn()
@@ -113,8 +115,8 @@ class CollectionReportController extends Controller
                 ->addColumn('transaction_id', function ($row) {
                     return $row->transaction_id ?? '';
                 })
-                ->addColumn('invoice_no', function ($row) {
-                    return $row->id ? '#' . siteUrlSettings('site_invoice_prefix') . $row->id : 'N/A';
+                ->addColumn('invoice_no', function ($row) use ($invoicePrefix) {
+                    return $row->id ? '#' . $invoicePrefix . $row->id : 'N/A';
                 })
                 ->addColumn('collected_by', function ($row) use ($userMap) {
                     $collectedBy = trim($row->collected_by ?? '');
@@ -131,6 +133,10 @@ class CollectionReportController extends Controller
 
                     return $collectedBy;
                 })
+                ->only([
+                    'DT_RowIndex', 'invoice_no', 'customer_collection_unique_id', 'collection_date', 'customer_name', 'mobile', 'ppp_secret', 'customers_address',
+                    'monthly_rent', 'discount', 'collection_amount', 'due_amount', 'payment_method', 'transaction_id', 'collected_by',
+                ])
                 ->make(true);
         }
         $collectors = User::select('name', 'email')->get();

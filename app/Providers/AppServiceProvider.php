@@ -58,6 +58,9 @@ class AppServiceProvider extends ServiceProvider
             return null;
         });
 
+        // Super Admin only (Gate::before). Pulse itself lets everyone in while APP_ENV is local.
+        Gate::define('viewPulse', fn ($user) => false);
+
         Gate::define('viewLogViewer', function ($user = null) {
             return auth()->check() && hasAccess(['Super Admin'], ['all-customer']);
         });
@@ -106,6 +109,18 @@ class AppServiceProvider extends ServiceProvider
                     }
 
                     return false;
+                }
+
+                /**
+                 * Laravel replaces a password that is not a bcrypt hash at login. This one is the
+                 * customer's PPPoE password, which the router needs in readable form, so it must stay.
+                 * Accounts already damaged that way get the password back that was just verified.
+                 */
+                public function rehashPasswordIfRequired(Authenticatable $user, #[\SensitiveParameter] array $credentials, bool $force = false)
+                {
+                    if (preg_match('/^\$2[ay]\$/', (string) $user->getAuthPassword())) {
+                        $user->forceFill(['password' => $credentials['password']])->save();
+                    }
                 }
             };
         });

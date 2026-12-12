@@ -4,6 +4,19 @@ Date: 13 December 2026. Companion to `COMPLETE_FEATURE_INVENTORY.md`, which hold
 
 **These are recommendations only. Nothing has been removed.** Most conclusions come from reading the code; the inventory says which ones were confirmed by a command. Before deleting anything, back up the project and search once more for references, because other work was under way during the inspection.
 
+## Status after the fixes (13 December 2026)
+
+The text below describes the state found during the inspection. Since then:
+
+| Status | Items |
+|---|---|
+| Fixed and tested | E02, E05, E06, E07, E08, E09, E10, E11, E12, E13, E14, E19, F13; the open SMS Bridge pages; the open Notifications page; F03 (Pulse is now for the Super Admin only) |
+| Fixed, needs one command | E15: the permissions exist after `php artisan db:seed --class=PermissionSeeder` |
+| Made safe, feature still absent | E03 (page closed to everyone), E04 (buttons hidden while the plugin is not installed) |
+| Still open | E01, E16, E17, E18, E20, every D item, and the other F items. They need a decision from the owner |
+
+Details are in `FIXES_IMPLEMENTED.md`. The route list now has 212 routes instead of 218, because of E19.
+
 ## Suggested order
 
 1. **Fix first, because money or customers are affected:** E02, E06, E15, E01.

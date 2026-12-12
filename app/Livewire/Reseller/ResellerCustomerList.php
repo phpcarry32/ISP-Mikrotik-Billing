@@ -45,7 +45,7 @@ class ResellerCustomerList extends Component
 
         $data = CustomersInfo::query()
             ->where('reseller_id', $reseller->id)
-            ->with(['billing', 'pppUser', 'customerAddress', 'official', 'package'])
+            ->with(['billing:id,customer_bill_unique_id,monthly_rent,previous_due,additional_charge,vat,discount,advance,total_amount,paid_amount,due_amount,auto_disable,auto_disable_date,auto_disable_month', 'pppUser:id,username,router_name', 'customerAddress', 'package:id,package,price'])
             ->select('customers_infos.*');
 
         // Router Filter
@@ -181,6 +181,12 @@ class ResellerCustomerList extends Component
                 return '<div class="action-btns d-flex justify-content-center">'.$customers_edit_btn.(hasAccess([], ['delete-customer']) ? $delete_btn : '').'</div>';
             })
             ->rawColumns(['customer_identity', 'billing_breakdown', 'connection_details', 'billing_summary', 'action', 'disable_details'])
+            // The browser holds the whole list (totals, search, export), so send only what it shows.
+            ->only([
+                'DT_RowIndex', 'customer_identity', 'customers_address', 'billing_breakdown', 'connection_details', 'billing_summary', 'disable_details', 'action',
+                'customer_unique_id', 'customer_name', 'mobile', 'ppp_user.username', 'ppp_user.router_name',
+                'billing.monthly_rent', 'billing.previous_due', 'billing.additional_charge', 'billing.vat', 'billing.discount', 'billing.advance', 'billing.total_amount', 'billing.paid_amount', 'billing.due_amount',
+            ])
             ->make(true);
     }
 

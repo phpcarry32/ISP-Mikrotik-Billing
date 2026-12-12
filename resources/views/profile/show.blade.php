@@ -27,12 +27,6 @@
                             <p class="p-0 m-0">OR Contact Super Admin for More Information</p>
                         @endif
 
-                        <div class="social-links mt-2">
-                            <a wire:navigate.hover wire:current="active" href="#" class="twitter"><i class="bi bi-twitter"></i></a>
-                            <a wire:navigate.hover wire:current="active" href="#" class="facebook"><i class="bi bi-facebook"></i></a>
-                            <a wire:navigate.hover wire:current="active" href="#" class="instagram"><i class="bi bi-instagram"></i></a>
-                            <a wire:navigate.hover wire:current="active" href="#" class="linkedin"><i class="bi bi-linkedin"></i></a>
-                            </div>
                         </div>
                     </div>
 
